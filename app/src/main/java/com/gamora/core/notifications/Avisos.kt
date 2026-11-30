@@ -80,6 +80,8 @@ fun revisarAvisosAhora(context: Context) {
 fun cancelarAvisos(context: Context) {
     WorkManager.getInstance(context).cancelUniqueWork(TRABAJO_DIARIO)
     WorkManager.getInstance(context).cancelUniqueWork(TRABAJO_AHORA)
+    // También los avisos ya mostrados: llevan montos y metas de la cuenta que sale.
+    NotificationManagerCompat.from(context).cancelAll()
 }
 
 /** Primer día del periodo actual según el día de inicio elegido en Preferencias financieras. */
@@ -248,6 +250,17 @@ class AvisosWorker(
             .setStyle(NotificationCompat.BigTextStyle().bigText(texto))
             .setContentIntent(abrir)
             .setAutoCancel(true)
+            // Con el teléfono bloqueado solo se ve un aviso genérico, sin montos ni nombres de metas.
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                NotificationCompat.Builder(applicationContext, CANAL)
+                    .setSmallIcon(R.drawable.ic_sparkle)
+                    .setContentTitle(texto(R.string.avisos_avisos_de_gamora))
+                    .setContentText(texto(R.string.avisos_aviso_privado))
+                    .setContentIntent(abrir)
+                    .setAutoCancel(true)
+                    .build()
+            )
             .build()
 
         try {

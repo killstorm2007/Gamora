@@ -55,6 +55,13 @@ fun List<GamoraMovement>.enPeriodo(periodo: Periodo, hoy: Long = System.currentT
     return filter { it.timestamp >= desde }.sortedBy { it.timestamp }
 }
 
+/**
+ * Texto escrito por la persona o leído de un estado de cuenta: si empieza como fórmula (=, +, -, @),
+ * Excel y Sheets la ejecutarían al abrir el archivo. Con un apóstrofo delante se muestra como texto.
+ */
+internal fun textoCsv(valor: String): String =
+    if (valor.isNotEmpty() && valor[0] in "=+-@\t\r") "'$valor" else valor
+
 private fun campoCsv(valor: String): String =
     if (valor.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + valor.replace("\"", "\"\"") + "\"" else valor
 
@@ -80,7 +87,7 @@ fun csvDeMovimientos(
                 fecha.format(Date(m.timestamp)),
                 if (m.isIncome) ingreso else gasto,
                 nombre(m.category),
-                m.description,
+                textoCsv(m.description),
                 monto,
                 moneda
             ).joinToString(",") { campoCsv(it) }

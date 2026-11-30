@@ -29,13 +29,8 @@ import com.gamora.feature.goals.GamoraGoalStore
 import com.gamora.feature.transactions.GamoraTransactionStore
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
-import com.google.firebase.Firebase
-import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Content
-import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.content
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 
@@ -99,6 +94,11 @@ class ChatbotFragment : Fragment(R.layout.fragment_chatbot) {
             )
         }
 
+        // Al abrir el teclado el área de mensajes se achica: seguir mostrando lo último.
+        scroll.addOnLayoutChangeListener { _, _, _, _, abajo, _, _, _, abajoAntes ->
+            if (abajo < abajoAntes) bajar(animado = false)
+        }
+
         habilitar(false)
         cargarConversacion()
     }
@@ -126,6 +126,7 @@ class ChatbotFragment : Fragment(R.layout.fragment_chatbot) {
                         sugerencias.visibility = if (mensajes.isEmpty()) View.VISIBLE else View.GONE
                         habilitar(true)
                         bajar(false)
+                        seguirRespuesta()
                     },
                     onError = ::mostrarErrorInicial
                 )
@@ -143,11 +144,12 @@ class ChatbotFragment : Fragment(R.layout.fragment_chatbot) {
         if (!isAdded || view == null) return
         agregarBurbuja(texto(R.string.chatbot_no_pude_cargar_la, mensaje), false)
         habilitar(true)
+        seguirRespuesta()
     }
 
     private fun enviar(texto: String) {
         val mensaje = texto.trim()
-        if (mensaje.isBlank() || esperando) return
+        if (mensaje.isBlank() || esperando || RespuestaEnCurso.enCurso) return
 
         input.text.clear()
         sugerencias.visibility = View.GONE
@@ -156,35 +158,51 @@ class ChatbotFragment : Fragment(R.layout.fragment_chatbot) {
         agregarBurbuja(mensaje, true)
         ChatRepository.guardar(pregunta)
 
-        val burbujaRespuesta = agregarBurbuja(texto(R.string.chatbot_escribiendo), false)
-        habilitar(false)
         bajar()
 
         // Copia del historial previo: la pregunta va aparte, después de él.
         val memoria = historial.toList()
         historial += pregunta
 
+        val conversacion = aContenido(memoria) + content(role = "user") { text(mensaje) }
+        RespuestaEnCurso.iniciar(conversacion.toList(), instrucciones())
+    }
+
+    /**
+     * Muestra la respuesta en curso. Sigue aunque la persona salga de la pantalla: al volver se
+     * engancha a la que se está escribiendo o muestra la que terminó mientras no estaba.
+     */
+    private fun seguirRespuesta() {
+        var burbuja: TextView? = null
+
         viewLifecycleOwner.lifecycleScope.launch {
-            val resultado = runCatching {
-                val conversacion = aContenido(memoria) + content(role = "user") { text(mensaje) }
-                generarConRespaldo(conversacion.toList(), burbujaRespuesta)
-            }
+            RespuestaEnCurso.estado.collect { estado ->
+                if (estado == null) return@collect
 
-            resultado.onSuccess { respuesta ->
-                burbujaRespuesta.text = respuesta
-                MensajeChat(esUsuario = false, texto = respuesta).also {
-                    historial += it
-                    ChatRepository.guardar(it)
+                if (!estado.terminada) {
+                    val actual = burbuja ?: agregarBurbuja(estado.texto, false).also { burbuja = it }
+                    actual.text = estado.texto
+                    habilitar(false)
+                    bajar(animado = false)
+                    return@collect
                 }
-            }
 
-            resultado.onFailure { error ->
-                Log.w("ChatbotFragment", "Error al consultar Gemini", error)
-                burbujaRespuesta.text = mensajeDeError(error)
-            }
+                val respuesta = estado.respuesta
+                when {
+                    burbuja != null -> burbuja?.text = estado.texto
+                    // Terminó fuera de la pantalla y el historial cargado aún no la tenía.
+                    respuesta != null && historial.none { it.fecha == respuesta.fecha && !it.esUsuario } ->
+                        agregarBurbuja(respuesta.texto, false)
+                }
+                if (respuesta != null && historial.none { it.fecha == respuesta.fecha && !it.esUsuario }) {
+                    historial += respuesta
+                }
 
-            habilitar(true)
-            bajar()
+                burbuja = null
+                RespuestaEnCurso.olvidarTerminada()
+                habilitar(true)
+                bajar()
+            }
         }
     }
 
@@ -195,57 +213,6 @@ class ChatbotFragment : Fragment(R.layout.fragment_chatbot) {
                 content(role = if (mensaje.esUsuario) "user" else "model") { text(mensaje.texto) }
             }
             .toTypedArray()
-
-    /**
-     * Prueba cada modelo de [MODELOS_GEMINI]; si uno está saturado reintenta con espera
-     * y luego pasa al siguiente. Cualquier otro error se lanza de inmediato.
-     */
-    private suspend fun generarConRespaldo(
-        conversacion: List<Content>,
-        burbuja: TextView
-    ): String {
-        var ultimoError: Throwable? = null
-
-        modelos@ for (modelo in MODELOS_GEMINI) {
-            for (intento in 0 until 2) {
-                try {
-                    return crearModelo(modelo)
-                        .generateContent(conversacion.first(), *conversacion.drop(1).toTypedArray())
-                        .text
-                        ?.trim()
-                        ?.ifBlank { null }
-                        ?: error("Gemini devolvió una respuesta vacía.")
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    ultimoError = error
-
-                    when {
-                        estaSaturado(error) -> {
-                            Log.w("ChatbotFragment", "$modelo saturado (intento ${intento + 1})", error)
-                            burbuja.text = texto(R.string.chatbot_escribiendo_hay_mucha_demanda)
-                            delay(1500L * (intento + 1))
-                        }
-
-                        // Un modelo de respaldo que no existe en el proyecto: probar el siguiente.
-                        modelo != MODELOS_GEMINI.first() && noDisponible(error) -> continue@modelos
-
-                        else -> throw error
-                    }
-                }
-            }
-        }
-
-        throw ultimoError ?: IllegalStateException("No hay modelos disponibles.")
-    }
-
-    /** Se crea en cada mensaje para que las instrucciones lleven los datos al día. */
-    // Tokens de App Check de un solo uso: un token interceptado no sirve para hacer más llamadas.
-    private fun crearModelo(modelo: String) = Firebase.ai(backend = GenerativeBackend.googleAI(), useLimitedUseAppCheckTokens = true)
-        .generativeModel(
-            modelName = modelo,
-            systemInstruction = content { text(instrucciones()) }
-        )
 
     private fun instrucciones(): String = buildString {
         appendLine("Eres Gamora AI, el asistente financiero de Gamora, una app de finanzas personales para personas en México y Estados Unidos.")
@@ -276,43 +243,6 @@ class ChatbotFragment : Fragment(R.layout.fragment_chatbot) {
     }
 
     /** Explica el fallo en palabras simples; en la versión de depuración agrega el error técnico. */
-    private fun mensajeDeError(error: Throwable): String {
-        val tecnico = generateSequence(error) { it.cause }
-            .joinToString(" ← ") { "${it.javaClass.simpleName}: ${it.message}" }
-
-        val amigable = when {
-            tecnico.contains("ServiceDisabled", true) ||
-                    tecnico.contains("API has not been used", true) ||
-                    tecnico.contains("is disabled", true) ||
-                    tecnico.contains("SERVICE_DISABLED", true) ->
-                texto(R.string.chatbot_el_asistente_todavia_no)
-
-            tecnico.contains("not found", true) ||
-                    tecnico.contains("NOT_FOUND", true) ||
-                    tecnico.contains("is not supported", true) ->
-                texto(R.string.chatbot_el_modelo_de_ia)
-
-            estaSaturado(error) ->
-                texto(R.string.chatbot_el_asistente_tiene_mucha)
-
-            tecnico.contains("quota", true) || tecnico.contains("RESOURCE_EXHAUSTED", true) ->
-                texto(R.string.chatbot_se_alcanzo_el_limite)
-
-            tecnico.contains("App Check", true) ->
-                texto(R.string.chatbot_la_app_no_paso)
-
-            tecnico.contains("Unable to resolve host", true) || tecnico.contains("timeout", true) ->
-                texto(R.string.chatbot_no_hay_conexion_a)
-
-            else -> texto(R.string.chatbot_no_pude_responder_en)
-        }
-
-        val depurable = (requireContext().applicationInfo.flags and
-                android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
-
-        return if (depurable) texto(R.string.chatbot_n_n_detalle_tecnico, amigable, tecnico) else amigable
-    }
-
     private fun confirmarBorrado() {
         dialogo(requireContext(), IconoDialogo.ELIMINAR)
             .setTitle(texto(R.string.chatbot_borrar_conversacion))

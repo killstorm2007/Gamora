@@ -464,6 +464,12 @@ class GoalsFragment : Fragment(R.layout.fragment_goals) {
             isAllCaps = false
             minHeight = dp(44)
             minimumHeight = dp(44)
+            // Con tres botones (Aportar, Retirar, Eliminar) el relleno y el ancho mínimo por defecto
+            // (24 dp por lado, 88 dp) no caben en teléfonos angostos y el último se aplasta en vertical.
+            minWidth = 0
+            minimumWidth = 0
+            setPadding(dp(14), paddingTop, dp(14), paddingBottom)
+            maxLines = 1
             insetTop = 0
             insetBottom = 0
             cornerRadius = dp(14)

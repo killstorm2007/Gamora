@@ -1,5 +1,7 @@
 package com.gamora
 
+import com.gamora.feature.importar.fechaDe
+import com.gamora.feature.importar.esValido
 import com.gamora.core.Categoria
 import com.gamora.feature.importar.MovimientoImportado
 import com.gamora.feature.importar.Resumen
@@ -156,5 +158,16 @@ class ImportacionTest {
         )
 
         assertEquals(Resumen(2, 100000, 8400), resumen(lista))
+    }
+
+    @Test
+    fun renglonValidoExigeLoMismoQueLasReglasYUnaFechaCreible() {
+        val ahora = fechaDe("2026-11-01")!!
+        val base = MovimientoImportado(fechaDe("2026-10-15")!!, "Oxxo", 5000, false, Categoria.COMIDA)
+        assertTrue(base.esValido(ahora))
+        assertFalse(base.copy(descripcion = " ").esValido(ahora))
+        assertFalse(base.copy(montoCentavos = 100_000_000_001L).esValido(ahora))
+        assertFalse(base.copy(fecha = fechaDe("1999-12-31")!!).esValido(ahora))
+        assertFalse(base.copy(fecha = fechaDe("2099-01-01")!!).esValido(ahora))
     }
 }

@@ -1,5 +1,10 @@
 package com.gamora.core.ui
 
+import java.util.WeakHashMap
+import androidx.appcompat.app.AlertDialog
+import android.view.WindowManager
+import android.content.ContextWrapper
+import android.app.Activity
 import android.content.Context
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
@@ -67,9 +72,38 @@ fun dialogo(context: Context, icono: IconoDialogo? = null): MaterialAlertDialogB
         icono.peligro -> R.style.ThemeOverlay_Gamora_Dialog_Peligro
         else -> R.style.ThemeOverlay_Gamora_Dialog_Icono
     }
-    val constructor = MaterialAlertDialogBuilder(context, tema)
+    val constructor = ConstructorDeDialogo(context, tema)
     if (icono != null) constructor.setIcon(iconoEnCirculo(context, icono))
     return constructor
+}
+
+/**
+ * Recuerda cada diálogo creado para cerrarlos al bloquear la app ([cerrarDialogosAbiertos]) y, si la
+ * pantalla de la actividad está protegida (FLAG_SECURE), protege también la ventana del diálogo:
+ * es una ventana aparte y si no saldría en capturas y en "apps recientes".
+ */
+private class ConstructorDeDialogo(context: Context, tema: Int) : MaterialAlertDialogBuilder(context, tema) {
+    override fun create(): AlertDialog = super.create().also { ventana ->
+        dialogosCreados[ventana] = Unit
+        val actividad = actividadDe(context)
+        val segura = actividad?.window?.attributes?.flags?.and(WindowManager.LayoutParams.FLAG_SECURE) != 0
+        if (actividad != null && segura) ventana.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+}
+
+private val dialogosCreados = WeakHashMap<AlertDialog, Unit>()
+
+private fun actividadDe(context: Context): Activity? = when (context) {
+    is Activity -> context
+    is ContextWrapper -> actividadDe(context.baseContext)
+    else -> null
+}
+
+/** Cierra los diálogos abiertos de [actividad] (al volver a pedir la huella, nada queda a la vista). */
+fun cerrarDialogosAbiertos(actividad: Activity) {
+    dialogosCreados.keys.toList()
+        .filter { it.isShowing && actividadDe(it.context) === actividad }
+        .forEach { it.dismiss() }
 }
 
 /** Círculo de 48 dp con el ícono de 24 dp al centro. */

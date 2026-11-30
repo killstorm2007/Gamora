@@ -135,8 +135,6 @@
     <string name="main_cerrar">Close</string>
     <string name="auth_repository_debes_aceptar_los_terminos">You must accept the terms and review the privacy notice.</string>
     <string name="auth_repository_no_fue_posible_obtener">Couldn\'t get the account details.</string>
-    <string name="auth_repository_no_se_pudo_guardar">Couldn\'t save the profile and consents. Account creation was canceled.</string>
-    <string name="auth_repository_no_se_pudo_completar">Couldn\'t complete sign-up. The sign-in account may have been created. Contact support before trying to sign up again.</string>
     <string name="auth_repository_error_desconocido">Unknown error</string>
     <string name="auth_repository_este_correo_ya_esta">This email is already registered.</string>
     <string name="auth_repository_el_correo_electronico_no">The email address is not valid.</string>
@@ -219,8 +217,6 @@
     <string name="login_recuperar_contrasena">Reset password</string>
     <string name="login_introduce_el_correo_asociado">Enter the email linked to your account.</string>
     <string name="login_enviar">Send</string>
-    <string name="login_si_la_cuenta_existe">If the account exists, you\'ll receive instructions by email.</string>
-    <string name="login_no_se_pudo_procesar">Couldn\'t process the request. Please try again.</string>
     <string name="register_terminos_y_condiciones">Terms and conditions</string>
     <string name="register_completa_todos_los_campos">Fill in all required fields.</string>
     <string name="register_introduce_un_correo_electronico">Enter a valid email address.</string>
@@ -682,4 +678,20 @@ These terms are governed by the laws of Mexico. If you live in Mexico, you can c
     <string name="moneda_convertir">Convert</string>
     <string name="moneda_convirtiendo">Converting your amounts…</string>
     <string name="moneda_no_se_pudo_convertir">Your amounts couldn\'t be converted. Nothing was changed.</string>
+    <string name="verificar_correo_titulo">Check your email</string>
+    <string name="verificar_correo_enviado_a">We sent a link to %1$s</string>
+    <string name="verificar_correo_instrucciones">Open the link in the email to confirm it\'s yours, then come back to Gamora. If you don\'t see it, check your spam folder.</string>
+    <string name="verificar_correo_ya_verifique">I\'ve verified it</string>
+    <string name="verificar_correo_reenviar">Resend email</string>
+    <string name="verificar_correo_otra_cuenta">Use another account</string>
+    <string name="verificar_correo_reenviado">We sent you another email.</string>
+    <string name="verificar_correo_aun_no">Your email isn\'t verified yet. Open the link we sent you.</string>
+    <string name="verificar_correo_no_se_pudo_enviar">The email couldn\'t be sent. Try again in a few minutes.</string>
+    <string name="verificar_correo_no_se_pudo_comprobar">Couldn\'t check the verification. Check your connection.</string>
+    <string name="login_enviando">Sending…</string>
+    <string name="login_revisa_tu_correo">Check your email</string>
+    <string name="login_si_la_cuenta_existe_detalle">If %1$s has a Gamora account, you\'ll get an email with a link to create a new password.\n\nThe link expires in 1 hour. If you don\'t see it in a few minutes, check your spam or promotions folder.\n\nIf you sign in with Google, you don\'t need a password: use \"Continue with Google\".</string>
+    <string name="avisos_aviso_privado">You have a new alert. Unlock your phone to see it.</string>
+    <string name="consentimiento_acepta_politicas_primero">First accept the updated privacy notice and terms.</string>
+    <string name="cuenta_eliminada_en_otro_telefono">Your account was deleted from another device. We erased the data on this phone.</string>
 </resources>

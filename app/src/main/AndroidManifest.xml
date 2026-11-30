@@ -44,6 +44,10 @@
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
         <activity
+            android:name=".feature.auth.verificar.VerificarCorreoScreen"
+            android:exported="false"
+            android:screenOrientation="portrait" />
+        <activity
             android:name=".feature.auth.register.RegisterScreen"
             android:exported="false"
             android:screenOrientation="portrait"

@@ -19,7 +19,7 @@ import com.gamora.R
 import com.gamora.feature.auth.configurarBotonGoogle
 import com.gamora.core.auth.AuthRepository
 import com.gamora.feature.auth.register.RegisterScreen
-import com.gamora.feature.home.HomeActivity
+import com.gamora.feature.auth.verificar.VerificarCorreoScreen
 
 class LoginScreen : AppCompatActivity() {
 
@@ -83,9 +83,7 @@ class LoginScreen : AppCompatActivity() {
 
             onSuccess = {
                 runOnUiThread {
-                    startActivity(
-                        Intent(this, HomeActivity::class.java)
-                    )
+                    VerificarCorreoScreen.entrar(this)
                     finish()
                 }
             },
@@ -108,38 +106,58 @@ class LoginScreen : AppCompatActivity() {
 
         val campoCorreo = com.google.android.material.textfield.TextInputEditText(this).apply {
             hint = texto(R.string.login_screen_correo_electronico)
-            inputType = android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-            setPadding(40, 30, 40, 30)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            // Lo que ya escribió en el inicio de sesión, para no pedirlo dos veces.
+            setText(findViewById<EditText>(R.id.edtCorreo).text.toString().trim())
         }
 
-        dialogo(this, IconoDialogo.CANDADO)
+        val ventana = dialogo(this, IconoDialogo.CANDADO)
             .setTitle(texto(R.string.login_recuperar_contrasena))
             .setMessage(texto(R.string.login_introduce_el_correo_asociado))
             .setView(campoCorreo.enDialogo())
             .setNegativeButton(texto(R.string.import_review_cancelar), null)
-            .setPositiveButton(texto(R.string.login_enviar)) { _, _ ->
+            .setPositiveButton(texto(R.string.login_enviar), null)
+            .create()
 
+        // El botón no cierra el diálogo hasta que el correo es válido y se envió.
+        ventana.setOnShowListener {
+            val enviar = ventana.getButton(AlertDialog.BUTTON_POSITIVE)
+            enviar.setOnClickListener {
                 val correo = campoCorreo.text.toString().trim()
 
                 if (!Patterns.EMAIL_ADDRESS.matcher(correo).matches()) {
-                    mostrarMensaje(texto(R.string.login_introduce_un_correo_valido))
-                    return@setPositiveButton
+                    campoCorreo.error = texto(R.string.login_introduce_un_correo_valido)
+                    return@setOnClickListener
                 }
+
+                enviar.isEnabled = false
+                enviar.text = texto(R.string.login_enviando)
 
                 AuthRepository.recuperarPassword(
                     correo = correo,
                     onSuccess = {
-                        mostrarMensaje(
-                            texto(R.string.login_si_la_cuenta_existe)
-                        )
+                        ventana.dismiss()
+                        mostrarCorreoEnviado(correo)
                     },
-                    onError = {
-                        mostrarMensaje(
-                            texto(R.string.login_no_se_pudo_procesar)
-                        )
+                    onError = { error ->
+                        enviar.isEnabled = true
+                        enviar.text = texto(R.string.login_enviar)
+                        mostrarMensaje(error)
                     }
                 )
             }
+        }
+
+        ventana.show()
+        campoCorreo.requestFocus()
+    }
+
+    /** Qué sigue: dónde buscar el correo y qué hacer con el enlace. */
+    private fun mostrarCorreoEnviado(correo: String) {
+        dialogo(this, IconoDialogo.CANDADO)
+            .setTitle(texto(R.string.login_revisa_tu_correo))
+            .setMessage(texto(R.string.login_si_la_cuenta_existe_detalle, correo))
+            .setPositiveButton(texto(R.string.main_cerrar), null)
             .show()
     }
 }

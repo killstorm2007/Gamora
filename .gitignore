@@ -35,3 +35,7 @@ keystore.properties
 
 # Scripts locales (p. ej. el generador de páginas legales)
 scripts/
+
+# Configuración local de Android Studio (dispositivo elegido): cambia en cada computadora
+/.idea/deploymentTargetSelector.xml
+/.idea/deviceManager.xml

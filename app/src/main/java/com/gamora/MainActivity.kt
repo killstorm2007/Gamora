@@ -26,7 +26,7 @@ import com.gamora.core.auth.AuthRepository
 import com.gamora.core.preferences.AppearancePreferences
 import com.gamora.feature.auth.login.LoginScreen
 import com.gamora.feature.auth.register.RegisterScreen
-import com.gamora.feature.home.HomeActivity
+import com.gamora.feature.auth.verificar.VerificarCorreoScreen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import android.widget.Toast
@@ -81,9 +81,8 @@ class MainActivity : AppCompatActivity() {
 
                 splashPreparada = true
 
-                startActivity(
-                    Intent(this@MainActivity, HomeActivity::class.java)
-                )
+                // Sin el correo verificado se queda en "Revisa tu correo".
+                VerificarCorreoScreen.entrar(this@MainActivity)
 
                 finish()
                 return@launch

@@ -1,6 +1,12 @@
 
 package com.gamora.feature.home
 
+import com.gamora.core.texto
+import android.widget.Toast
+import android.content.Intent
+import com.gamora.MainActivity
+import com.gamora.core.notifications.cancelarAvisos
+import com.gamora.core.ui.cerrarDialogosAbiertos
 import android.Manifest
 import android.os.Build
 import android.os.Bundle
@@ -62,8 +68,10 @@ class HomeActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Al rotar o cambiar de tema no se vuelve a pedir.
-        desbloqueado = savedInstanceState?.getBoolean(CLAVE_DESBLOQUEADO) ?: false
+        // Al rotar o cambiar de tema no se vuelve a pedir. Si el sistema cerró la app (por ejemplo
+        // mientras se elegía un archivo) y la restaura, sí: el proceso es otro y se pide de nuevo.
+        desbloqueado = savedInstanceState?.getBoolean(CLAVE_DESBLOQUEADO) == true &&
+            savedInstanceState.getInt(CLAVE_PROCESO) == android.os.Process.myPid()
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_home)
@@ -93,14 +101,8 @@ class HomeActivity : AppCompatActivity() {
                 }
                 cargarMoneda()
                 programarAvisos(this)
-                AuthRepository.obtenerConsentimiento(
-                    onSuccess = {
-                        AuthRepository.aplicarAnalitica(it.analiticaAutorizada)
-                        // Quien aceptó una versión anterior del aviso y los términos debe aceptar la vigente.
-                        pedirAceptarPoliticasSiHaceFalta(it)
-                    },
-                    onError = { Log.w("HomeActivity", it) }
-                )
+                // Si la cuenta se eliminó desde otro teléfono, se borra la copia de este.
+                AuthRepository.comprobarCuentaVigente(alEliminarse = ::cuentaEliminadaEnOtroTelefono)
             }
         }
         // Solo en el arranque: al cambiar de tema la actividad se recrea con estado guardado.
@@ -117,12 +119,15 @@ class HomeActivity : AppCompatActivity() {
             val systemBars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars()
             )
+            // De borde a borde, adjustResize ya no encoge la ventana: el teclado se suma aquí
+            // para que no tape lo que se escribe (por ejemplo, el campo del chat).
+            val teclado = insets.getInsets(WindowInsetsCompat.Type.ime())
 
             view.setPadding(
                 initialLeft + systemBars.left,
                 initialTop + systemBars.top,
                 initialRight + systemBars.right,
-                initialBottom + systemBars.bottom
+                initialBottom + maxOf(systemBars.bottom, teclado.bottom)
             )
 
             insets
@@ -219,10 +224,15 @@ class HomeActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         if (salidaBreveDesde != 0L) {
-            if (SystemClock.elapsedRealtime() - salidaBreveDesde > SalidaBreve.MAXIMO_MS) desbloqueado = false
+            if (SystemClock.elapsedRealtime() - salidaBreveDesde > SalidaBreve.MAXIMO_MS) {
+                desbloqueado = false
+                cerrarDialogosAbiertos(this)
+                revisandoPoliticas = false
+            }
             salidaBreveDesde = 0L
         }
         verificarBloqueo()
+        revisarPoliticas()
     }
 
     override fun onResume() {
@@ -235,7 +245,13 @@ class HomeActivity : AppCompatActivity() {
         super.onStop()
         if (!isChangingConfigurations && !autenticando) {
             if (SalidaBreve.consumir()) salidaBreveDesde = SystemClock.elapsedRealtime()
-            else desbloqueado = false
+            else {
+                desbloqueado = false
+                // Lo que estaba abierto (editar un movimiento, aportar a una meta) no queda a la vista
+                // detrás de la huella al volver. El aviso de políticas se vuelve a mostrar en onStart.
+                cerrarDialogosAbiertos(this)
+                revisandoPoliticas = false
+            }
         }
 
         // Al salir, revisa si los gastos recién registrados merecen un aviso.
@@ -281,9 +297,57 @@ class HomeActivity : AppCompatActivity() {
         )
     }
 
+    // true mientras se consulta el consentimiento o se muestra el aviso de políticas nuevas.
+    private var revisandoPoliticas = false
+
+    /**
+     * Quien aceptó una versión anterior del aviso y los términos debe aceptar la vigente. Se revisa en
+     * cada onStart hasta que esté al día: si el diálogo se pierde (cambio de tema o idioma, la app se
+     * cerró) o la consulta falla, se vuelve a preguntar.
+     */
+    private fun revisarPoliticas() {
+        val uid = AuthRepository.obtenerUid() ?: return
+        if (politicasAlDiaDe == uid || revisandoPoliticas) return
+        revisandoPoliticas = true
+
+        AuthRepository.obtenerConsentimiento(
+            onSuccess = { datos ->
+                if (isFinishing || isDestroyed) return@obtenerConsentimiento
+                AuthRepository.aplicarAnalitica(datos.analiticaAutorizada)
+                val pendiente = pedirAceptarPoliticasSiHaceFalta(datos) { aceptada ->
+                    if (aceptada) politicasAlDiaDe = uid
+                    revisandoPoliticas = false
+                }
+                if (!pendiente) {
+                    politicasAlDiaDe = uid
+                    revisandoPoliticas = false
+                }
+            },
+            onError = {
+                Log.w("HomeActivity", it)
+                revisandoPoliticas = false
+            }
+        )
+    }
+
+    private fun cuentaEliminadaEnOtroTelefono() {
+        cancelarAvisos(this)
+        // Primero se dejan de escuchar los datos; luego se borra la copia del teléfono.
+        GamoraTransactionStore.detener()
+        GamoraGoalStore.detener()
+        PresupuestoStore.detener()
+        AuthRepository.borrarCacheLocal(this) {
+            Toast.makeText(this, texto(R.string.cuenta_eliminada_en_otro_telefono), Toast.LENGTH_LONG).show()
+            startActivity(Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            })
+        }
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(CLAVE_DESBLOQUEADO, desbloqueado)
+        outState.putInt(CLAVE_PROCESO, android.os.Process.myPid())
     }
 
     private fun verificarBloqueo() {
@@ -370,5 +434,9 @@ class HomeActivity : AppCompatActivity() {
 
     private companion object {
         const val CLAVE_DESBLOQUEADO = "desbloqueado"
+        const val CLAVE_PROCESO = "proceso"
+
+        // Cuenta que ya está al día con las políticas en este proceso (no se vuelve a consultar).
+        var politicasAlDiaDe: String? = null
     }
 }

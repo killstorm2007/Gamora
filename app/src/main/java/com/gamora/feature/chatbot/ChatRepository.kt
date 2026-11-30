@@ -21,8 +21,8 @@ object ChatRepository {
     // Mensajes que se recargan y se envían a Gemini como memoria.
     const val LIMITE_HISTORIAL = 60L
 
-    private fun coleccion(): CollectionReference? =
-        AuthRepository.obtenerUid()?.let { uid ->
+    private fun coleccion(uidFijo: String? = null): CollectionReference? =
+        (uidFijo ?: AuthRepository.obtenerUid())?.let { uid ->
             FirebaseFirestore.getInstance()
                 .collection("users")
                 .document(uid)
@@ -53,8 +53,9 @@ object ChatRepository {
     }
 
     /** Si falla, el mensaje solo se pierde del historial; la conversación en pantalla sigue. */
-    fun guardar(mensaje: MensajeChat) {
-        coleccion()?.add(
+    /** Con [uid], se guarda en esa cuenta aunque la sesión haya cambiado mientras tanto. */
+    fun guardar(mensaje: MensajeChat, uid: String? = null) {
+        coleccion(uid)?.add(
             mapOf(
                 "rol" to if (mensaje.esUsuario) "usuario" else "modelo",
                 "texto" to mensaje.texto.take(8000),

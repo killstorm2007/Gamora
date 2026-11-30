@@ -319,8 +319,6 @@ Estos términos se rigen por las leyes de México. Si vives en México, puedes a
     <!-- auth_repository (código) -->
     <string name="auth_repository_debes_aceptar_los_terminos">Debes aceptar los términos y revisar la política de privacidad.</string>
     <string name="auth_repository_no_fue_posible_obtener">No fue posible obtener los datos de la cuenta.</string>
-    <string name="auth_repository_no_se_pudo_guardar">No se pudo guardar el perfil y los consentimientos. La creación de la cuenta fue cancelada.</string>
-    <string name="auth_repository_no_se_pudo_completar">No se pudo completar el registro. La cuenta de acceso podría haber quedado creada. Contacta con soporte antes de intentar registrarte otra vez.</string>
     <string name="auth_repository_error_desconocido">Error desconocido</string>
     <string name="auth_repository_este_correo_ya_esta">Este correo ya está registrado.</string>
     <string name="auth_repository_el_correo_electronico_no">El correo electrónico no tiene un formato válido.</string>
@@ -417,8 +415,6 @@ Estos términos se rigen por las leyes de México. Si vives en México, puedes a
     <string name="login_recuperar_contrasena">Recuperar contraseña</string>
     <string name="login_introduce_el_correo_asociado">Introduce el correo asociado a tu cuenta.</string>
     <string name="login_enviar">Enviar</string>
-    <string name="login_si_la_cuenta_existe">Si la cuenta existe, recibirás instrucciones en tu correo.</string>
-    <string name="login_no_se_pudo_procesar">No se pudo procesar la solicitud. Inténtalo nuevamente.</string>
 
     <!-- register (código) -->
     <string name="register_terminos_y_condiciones">Términos y condiciones</string>
@@ -766,4 +762,20 @@ Estos términos se rigen por las leyes de México. Si vives en México, puedes a
     <string name="moneda_convertir">Convertir</string>
     <string name="moneda_convirtiendo">Convirtiendo tus montos…</string>
     <string name="moneda_no_se_pudo_convertir">No se pudieron convertir tus montos. No se cambió nada.</string>
+    <string name="verificar_correo_titulo">Revisa tu correo</string>
+    <string name="verificar_correo_enviado_a">Te enviamos un enlace a %1$s</string>
+    <string name="verificar_correo_instrucciones">Abre el enlace del correo para confirmar que es tuyo y después vuelve a Gamora. Si no lo ves, revisa la carpeta de spam.</string>
+    <string name="verificar_correo_ya_verifique">Ya lo verifiqué</string>
+    <string name="verificar_correo_reenviar">Reenviar correo</string>
+    <string name="verificar_correo_otra_cuenta">Usar otra cuenta</string>
+    <string name="verificar_correo_reenviado">Te enviamos otro correo.</string>
+    <string name="verificar_correo_aun_no">Tu correo aún no está verificado. Abre el enlace que te enviamos.</string>
+    <string name="verificar_correo_no_se_pudo_enviar">No se pudo enviar el correo. Intenta de nuevo en unos minutos.</string>
+    <string name="verificar_correo_no_se_pudo_comprobar">No se pudo comprobar la verificación. Revisa tu conexión.</string>
+    <string name="login_enviando">Enviando…</string>
+    <string name="login_revisa_tu_correo">Revisa tu correo</string>
+    <string name="login_si_la_cuenta_existe_detalle">Si %1$s tiene una cuenta de Gamora, te llegará un correo con un enlace para crear una contraseña nueva.\n\nEl enlace vence en 1 hora. Si no lo ves en unos minutos, revisa la carpeta de spam o promociones.\n\nSi entras con Google, no necesitas contraseña: usa \"Continuar con Google\".</string>
+    <string name="avisos_aviso_privado">Tienes un aviso nuevo. Desbloquea tu teléfono para verlo.</string>
+    <string name="consentimiento_acepta_politicas_primero">Primero acepta el aviso de privacidad y los términos actualizados.</string>
+    <string name="cuenta_eliminada_en_otro_telefono">Tu cuenta se eliminó desde otro dispositivo. Borramos los datos de este teléfono.</string>
 </resources>

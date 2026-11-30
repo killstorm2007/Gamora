@@ -21,7 +21,7 @@ import com.gamora.core.auth.AuthRepository
 import com.gamora.core.auth.ConsentData
 import com.gamora.core.auth.RegisterData
 import com.gamora.feature.auth.login.LoginScreen
-import com.gamora.feature.home.HomeActivity
+import com.gamora.feature.auth.verificar.VerificarCorreoScreen
 
 class RegisterScreen : AppCompatActivity() {
 
@@ -133,6 +133,7 @@ class RegisterScreen : AppCompatActivity() {
                     )
 
                     AuthRepository.registrarUsuario(
+                        context = this,
                         datos = datos,
                         password = password,
                         consentimientos = consentimientos,
@@ -140,11 +141,7 @@ class RegisterScreen : AppCompatActivity() {
                         onSuccess = {
                             runOnUiThread {
                                 mostrarMensaje(texto(R.string.register_cuenta_creada_correctamente))
-
-                                startActivity(
-                                    Intent(this, HomeActivity::class.java)
-                                )
-
+                                VerificarCorreoScreen.entrar(this)
                                 finish()
                             }
                         },

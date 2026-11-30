@@ -8,6 +8,27 @@ service cloud.firestore {
         && request.auth.uid == userId;
     }
 
+    // Para escribir hace falta el correo verificado: nadie puede crear una cuenta con un correo
+    // ajeno y dejarle datos a su dueño. Borrar no lo exige (eliminar la cuenta siempre se puede).
+    function puedeEscribir(userId) {
+      return esPropietario(userId)
+        && request.auth.token.email_verified == true;
+    }
+
+    // La cuenta existe y no se está eliminando. Al eliminarla, la app marca el perfil con
+    // "eliminando" antes de borrar; desde ahí (y cuando el perfil ya no existe) se rechaza cualquier
+    // escritura nueva: nada se vuelve a crear a medio borrado. getAfter ve el perfil creado en el
+    // mismo lote (registro).
+    function cuentaActiva(userId) {
+      let perfil = /databases/$(database)/documents/users/$(userId);
+      return existsAfter(perfil)
+        && getAfter(perfil).data.get('eliminando', false) != true;
+    }
+
+    function puedeEscribirDatos(userId) {
+      return puedeEscribir(userId) && cuentaActiva(userId);
+    }
+
     function fechaServidor(campo) {
       return request.resource.data[campo] == request.time;
     }
@@ -25,7 +46,7 @@ service cloud.firestore {
       allow get: if esPropietario(userId);
 
       // Crear perfil durante el registro.
-      allow create: if esPropietario(userId)
+      allow create: if puedeEscribir(userId)
         && request.resource.data.keys().hasOnly([
           'uid',
           'nombre',
@@ -42,7 +63,7 @@ service cloud.firestore {
         && fechaServidor('fechaCreacion');
 
       // Actualizar exclusivamente información personal permitida.
-      allow update: if esPropietario(userId)
+      allow update: if puedeEscribir(userId)
         && request.resource.data.diff(resource.data)
           .affectedKeys()
           .hasOnly([
@@ -66,7 +87,13 @@ service cloud.firestore {
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.correo == resource.data.correo
         && request.resource.data.proveedor == resource.data.proveedor
-        && request.resource.data.fechaCreacion == resource.data.fechaCreacion;
+        && request.resource.data.fechaCreacion == resource.data.fechaCreacion
+        && resource.data.get('eliminando', false) != true;
+
+      // Al eliminar la cuenta: marca el perfil para que no se acepten más escrituras.
+      allow update: if esPropietario(userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['eliminando'])
+        && request.resource.data.eliminando == true;
 
       // "Eliminar mis datos": solo la persona dueña de la cuenta.
       allow delete: if esPropietario(userId);
@@ -76,7 +103,7 @@ service cloud.firestore {
         // list es necesario para borrar la cuenta.
         allow get, list: if esPropietario(userId);
 
-        allow create, update: if esPropietario(userId)
+        allow create, update: if puedeEscribirDatos(userId)
           && preferenciaId == 'financieras'
           && request.resource.data.keys().hasOnly([
             'moneda',
@@ -110,14 +137,14 @@ service cloud.firestore {
           && fechaServidor('fechaActualizacion');
 
         // Tema de la app.
-        allow create, update: if esPropietario(userId)
+        allow create, update: if puedeEscribirDatos(userId)
           && preferenciaId == 'apariencia'
           && request.resource.data.keys().hasOnly(['tema', 'fechaActualizacion'])
           && request.resource.data.tema in ['light', 'dark', 'system']
           && fechaServidor('fechaActualizacion');
 
         // Avisos que la persona quiere recibir.
-        allow create, update: if esPropietario(userId)
+        allow create, update: if puedeEscribirDatos(userId)
           && preferenciaId == 'notificaciones'
           && request.resource.data.keys().hasOnly([
             'alertasPresupuesto',
@@ -131,7 +158,7 @@ service cloud.firestore {
           && fechaServidor('fechaActualizacion');
 
         // Límite mensual por categoría: { categorias: { "comida": 300000, … } }.
-        allow create, update: if esPropietario(userId)
+        allow create, update: if puedeEscribirDatos(userId)
           && preferenciaId == 'presupuestos'
           && request.resource.data.keys().hasOnly(['categorias', 'fechaActualizacion'])
           && request.resource.data.categorias is map
@@ -145,7 +172,7 @@ service cloud.firestore {
 
         allow get, list: if esPropietario(userId);
 
-        allow create: if esPropietario(userId)
+        allow create: if puedeEscribirDatos(userId)
           && request.resource.data.keys().hasOnly([
             'terminosAceptados',
             'privacidadRevisada',
@@ -196,7 +223,7 @@ service cloud.firestore {
         allow get, list: if esPropietario(userId);
 
         // Crear y editar comparten las mismas validaciones.
-        allow create, update: if esPropietario(userId)
+        allow create, update: if puedeEscribirDatos(userId)
           && movimientoValido(request.resource.data);
 
         allow delete: if esPropietario(userId);
@@ -207,7 +234,7 @@ service cloud.firestore {
 
         allow get, list: if esPropietario(userId);
 
-        allow create: if esPropietario(userId)
+        allow create: if puedeEscribirDatos(userId)
           && request.resource.data.keys().hasOnly([
             'descripcion', 'categoria', 'montoCentavos', 'esIngreso', 'dia', 'proximaFecha'
           ])
@@ -221,14 +248,14 @@ service cloud.firestore {
           && request.resource.data.proximaFecha is int;
 
         // Al registrar un mes solo avanza la próxima fecha.
-        allow update: if esPropietario(userId)
+        allow update: if puedeEscribirDatos(userId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['proximaFecha'])
           && request.resource.data.proximaFecha is int
           && request.resource.data.proximaFecha > resource.data.proximaFecha;
 
         // Editar: descripción, categoría, monto y día (la fecha se ajusta al nuevo día).
         // El tipo (ingreso o gasto) no cambia.
-        allow update: if esPropietario(userId)
+        allow update: if puedeEscribirDatos(userId)
           && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['descripcion', 'categoria', 'montoCentavos', 'dia', 'proximaFecha'])
           && camposMovimiento(request.resource.data)
@@ -245,7 +272,7 @@ service cloud.firestore {
 
         allow get, list: if esPropietario(userId);
 
-        allow create: if esPropietario(userId)
+        allow create: if puedeEscribirDatos(userId)
           && request.resource.data.keys().hasOnly([
             'nombre',
             'objetivoCentavos',
@@ -266,7 +293,7 @@ service cloud.firestore {
 
         // Aportar o retirar (lo ahorrado nunca queda en negativo) y, al cambiar de moneda,
         // convertir el objetivo y lo ahorrado. El nombre y las fechas no cambian.
-        allow update: if esPropietario(userId)
+        allow update: if puedeEscribirDatos(userId)
           && request.resource.data.diff(resource.data)
             .affectedKeys()
             .hasOnly(['ahorradoCentavos', 'objetivoCentavos'])
@@ -285,7 +312,7 @@ service cloud.firestore {
 
         allow get, list: if esPropietario(userId);
 
-        allow create: if esPropietario(userId)
+        allow create: if puedeEscribirDatos(userId)
           && request.resource.data.keys().hasOnly(['rol', 'texto', 'fecha'])
           && request.resource.data.keys().hasAll(['rol', 'texto', 'fecha'])
           && request.resource.data.rol in ['usuario', 'modelo']

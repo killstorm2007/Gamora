@@ -7,7 +7,8 @@ App Check (Play Integrity), AI Logic (Gemini), Crashlytics, Analytics (solo con 
 ## Compilar y probar
 
 - Windows (Git Bash): `JAVA_HOME="/c/Program Files/Android/Android Studio/jbr" ./gradlew :app:testDebugUnitTest :app:assembleDebug -q`
-- Mac: `./gradlew :app:testDebugUnitTest :app:assembleDebug` (JDK de Android Studio).
+- Mac: `export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"` y
+  `./gradlew :app:testDebugUnitTest :app:assembleDebug`. Firebase CLI y GitHub CLI están en `~/.local/bin`.
 - Lint debe quedar sin errores: `./gradlew :app:lintDebug` (incluye `MissingTranslation`).
 - La versión de depuración solo incluye `arm64-v8a` (para instalar rápido por cable).
 - Probar la versión de producción (R8) en el teléfono sin desinstalar: `./gradlew :app:assembleRelease` y volver
@@ -65,7 +66,10 @@ App Check (Play Integrity), AI Logic (Gemini), Crashlytics, Analytics (solo con 
 - Revisión de abogado: `play/para-abogado.md` (confirmar si basta la ciudad como domicilio del responsable).
   Formulario de Play: `play/seguridad-de-datos.md`.
 - Prueba interna de Play: subir el bundle firmado con la llave de producción (subir `versionCode` en cada
-  envío) y agregar en Firebase la huella SHA-1/SHA-256 de la llave de firma de Play.
+  envío) y agregar la huella SHA-1/SHA-256 de la llave de firma de Play **en Firebase y también en la llave
+  de API de Android** (Google Cloud › Credenciales › "Android key", restricción "Apps de Android"). Sin esto,
+  la app de Play queda bloqueada por completo ("Requests from this Android client application com.gamora are
+  blocked": no entra nadie, ni con correo). Lo mismo con cada computadora nueva (su `debug.keystore`).
 - Consolas: App Check obligatorio (después de confirmar la prueba interna), restringir la llave de API,
   límite por usuario en AI Logic. Ya activos: protección contra enumeración de correos y contraseñas de 8+
   con números y caracteres especiales.

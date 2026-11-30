@@ -1,5 +1,7 @@
 package com.gamora.feature.importar
 
+import com.gamora.core.alGuardar
+import com.google.android.gms.tasks.Tasks
 import com.gamora.core.mensajeDeError
 import com.gamora.core.ui.IconoDialogo
 import com.gamora.core.ui.dialogo
@@ -243,7 +245,8 @@ class ImportReviewFragment : Fragment(R.layout.fragment_import_review) {
     }
 
     private fun guardar() {
-        val elegidos = filas.filter { it.seleccionado }
+        // Por si acaso (los lectores ya los descartan): un renglón inválido haría fallar su lote.
+        val elegidos = filas.filter { it.seleccionado && it.esValido() }
         if (elegidos.isEmpty() || guardando) return
 
         guardando = true
@@ -258,7 +261,7 @@ class ImportReviewFragment : Fragment(R.layout.fragment_import_review) {
             // Como el resto de la app: Firestore aplica los cambios al instante (también sin internet)
             // y los sube cuando hay conexión. Esperar al servidor dejaría la pantalla colgada sin red.
             val escritos = mutableListOf<GamoraMovement>()
-            elegidos.enLotes().forEach { lote ->
+            val lotes = elegidos.enLotes().map { lote ->
                 val batch = db.batch()
                 lote.forEach { fila ->
                     val referencia = GamoraTransactionStore.nuevaReferencia()
@@ -269,19 +272,29 @@ class ImportReviewFragment : Fragment(R.layout.fragment_import_review) {
                 }
                 batch.commit().addOnFailureListener { error ->
                     Log.w("ImportReviewFragment", "Lote rechazado: ${error.javaClass.simpleName}")
-                    Toast.makeText(app, texto(R.string.import_review_algunos_movimientos_no_se), Toast.LENGTH_LONG).show()
                 }
             }
 
-            // Los de hace más de un año no llegan por el listener en vivo.
-            GamoraTransactionStore.registrarLocal(escritos)
-
-            Toast.makeText(
-                app,
-                textoPlural(R.plurals.import_review_se_registraron_movimientos, elegidos.size, elegidos.size),
-                Toast.LENGTH_LONG
-            ).show()
-            terminar()
+            // El aviso de éxito sale cuando el servidor confirma (o al instante sin internet: Firestore
+            // los sube al reconectar). Si un lote se rechaza, se avisa.
+            Tasks.whenAll(lotes).alGuardar(
+                R.string.import_review_algunos_movimientos_no_se,
+                onSuccess = {
+                    // Los de hace más de un año no llegan por el listener en vivo.
+                    GamoraTransactionStore.registrarLocal(escritos)
+                    Toast.makeText(
+                        app,
+                        textoPlural(R.plurals.import_review_se_registraron_movimientos, elegidos.size, elegidos.size),
+                        Toast.LENGTH_LONG
+                    ).show()
+                    if (isAdded) terminar()
+                },
+                // Sin reintentar aquí: los lotes que sí se guardaron se duplicarían.
+                onError = { mensaje ->
+                    Toast.makeText(app, mensaje, Toast.LENGTH_LONG).show()
+                    if (isAdded) terminar()
+                }
+            )
         } catch (error: Exception) {
             guardando = false
             adaptador.notifyDataSetChanged()

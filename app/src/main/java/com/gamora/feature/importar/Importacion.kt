@@ -49,6 +49,20 @@ internal fun fechaDe(texto: String): Long? {
     }
 }
 
+// Fechas creíbles en un estado de cuenta: desde el año 2000 hasta un mes después de hoy.
+private val FECHA_MINIMA = Calendar.getInstance().apply { clear(); set(2000, Calendar.JANUARY, 1) }.timeInMillis
+private const val MARGEN_FUTURO_MS = 31L * 24 * 60 * 60 * 1000
+
+/**
+ * El renglón cumple lo mismo que firestore.rules exige a un movimiento (descripción, monto) y su fecha
+ * es creíble. Lo usan todos los lectores (Gemini y el del teléfono) y el guardado: un solo renglón
+ * inválido haría que Firestore rechace el lote completo.
+ */
+fun MovimientoImportado.esValido(ahora: Long = System.currentTimeMillis()): Boolean =
+    descripcion.isNotBlank() && descripcion.length <= DESCRIPCION_MAXIMA &&
+        montoCentavos in 1..MONTO_MAXIMO &&
+        fecha in FECHA_MINIMA..(ahora + MARGEN_FUTURO_MS)
+
 /** La categoría si aplica al tipo de movimiento; si no (p. ej. "comida" en un ingreso), [Categoria.OTROS]. */
 internal fun categoriaValida(categoria: Categoria, esIngreso: Boolean): Categoria =
     if (if (esIngreso) categoria.ingreso else categoria.gasto) categoria else Categoria.OTROS
@@ -70,7 +84,7 @@ fun leerRespuestaGemini(json: String): ResultadoLectura {
 
     for (i in 0 until (filas?.length() ?: 0)) {
         val fila = filas?.optJSONObject(i)
-        val movimiento = fila?.let(::leerFila)
+        val movimiento = fila?.let(::leerFila)?.takeIf { it.esValido() }
         if (movimiento == null) descartados++ else movimientos += movimiento
     }
 

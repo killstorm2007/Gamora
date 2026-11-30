@@ -32,7 +32,13 @@ fun tipoDeError(error: Throwable?): TipoError = when (error) {
     is FirebaseAuthInvalidCredentialsException -> TipoError.CREDENCIALES
     is FirebaseFirestoreException -> when (error.code) {
         Code.UNAVAILABLE, Code.DEADLINE_EXCEEDED -> TipoError.SIN_CONEXION
-        Code.PERMISSION_DENIED, Code.UNAUTHENTICATED -> TipoError.SESION
+        Code.UNAUTHENTICATED -> TipoError.SESION
+        // Con sesión iniciada, un rechazo casi siempre viene de las reglas (datos que no pasan la
+        // validación o reglas publicadas desactualizadas): pedir cerrar sesión no lo arregla, así
+        // que se muestra el mensaje propio de la acción. Sin sesión, sí es un problema de sesión.
+        Code.PERMISSION_DENIED ->
+            if (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser == null) TipoError.SESION
+            else TipoError.OTRO
         Code.RESOURCE_EXHAUSTED -> TipoError.SATURADO
         else -> TipoError.OTRO
     }

@@ -19,8 +19,9 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
  * No se puede omitir: o acepta (se guarda un consentimiento nuevo, con los mismos permisos de
  * analítica e IA que ya tenía) o cierra sesión.
  */
-fun AppCompatActivity.pedirAceptarPoliticasSiHaceFalta(datos: ConsentData) {
-    if (!requiereAceptar(datos.versionPoliticas) || isFinishing || isDestroyed) return
+/** Devuelve true si mostró el aviso; [alTerminar] dice después si se guardó la aceptación. */
+fun AppCompatActivity.pedirAceptarPoliticasSiHaceFalta(datos: ConsentData, alTerminar: (Boolean) -> Unit = {}): Boolean {
+    if (!requiereAceptar(datos.versionPoliticas) || isFinishing || isDestroyed) return false
 
     dialogo(this, IconoDialogo.DOCUMENTO)
         .setTitle(R.string.politicas_actualizadas_titulo)
@@ -29,9 +30,13 @@ fun AppCompatActivity.pedirAceptarPoliticasSiHaceFalta(datos: ConsentData) {
         .setPositiveButton(R.string.politicas_aceptar) { _, _ ->
             AuthRepository.actualizarConsentimiento(
                 datos.copy(terminosAceptados = true, privacidadRevisada = true),
-                onSuccess = {},
-                // Se vuelve a pedir en el siguiente inicio.
-                onError = { Toast.makeText(this, it, Toast.LENGTH_LONG).show() }
+                aceptaVersionVigente = true,
+                onSuccess = { alTerminar(true) },
+                // Se vuelve a pedir la próxima vez que se abra la app.
+                onError = {
+                    Toast.makeText(this, it, Toast.LENGTH_LONG).show()
+                    alTerminar(false)
+                }
             )
         }
         .setNegativeButton(R.string.politicas_cerrar_sesion) { _, _ ->
@@ -41,12 +46,13 @@ fun AppCompatActivity.pedirAceptarPoliticasSiHaceFalta(datos: ConsentData) {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             })
         }
-        .setNeutralButton(R.string.politicas_leer) { _, _ -> mostrarDocumentos(datos) }
+        .setNeutralButton(R.string.politicas_leer) { _, _ -> mostrarDocumentos(datos, alTerminar) }
         .show()
+    return true
 }
 
 /** Deja leer cualquiera de los dos documentos y vuelve a la pregunta al cerrarlo. */
-private fun AppCompatActivity.mostrarDocumentos(datos: ConsentData) {
+private fun AppCompatActivity.mostrarDocumentos(datos: ConsentData, alTerminar: (Boolean) -> Unit) {
     val titulos = arrayOf(getString(R.string.register_terminos_y_condiciones), getString(R.string.mainactivity_politica_de_privacidad))
     val textos = intArrayOf(R.string.terminos_condiciones, R.string.politica_privacidad)
 
@@ -58,7 +64,7 @@ private fun AppCompatActivity.mostrarDocumentos(datos: ConsentData) {
                 .setTitle(titulos[opcion])
                 .setView(vista)
                 .setCancelable(false)
-                .setPositiveButton(R.string.main_cerrar) { _, _ -> pedirAceptarPoliticasSiHaceFalta(datos) }
+                .setPositiveButton(R.string.main_cerrar) { _, _ -> pedirAceptarPoliticasSiHaceFalta(datos, alTerminar) }
                 .show()
         }
         .setCancelable(false)

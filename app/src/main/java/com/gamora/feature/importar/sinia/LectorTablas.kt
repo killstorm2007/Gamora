@@ -1,5 +1,6 @@
 package com.gamora.feature.importar.sinia
 
+import com.gamora.feature.importar.esValido
 import com.gamora.core.Categoria
 import com.gamora.feature.importar.MovimientoImportado
 import com.gamora.feature.importar.ResultadoLectura
@@ -415,7 +416,7 @@ private fun leerBloque(b: Bloque, cols: Columnas, credito: Boolean, fin: Calenda
         montoCentavos = valor,
         esIngreso = esIngreso,
         categoria = categoriaValida(categoriaSugerida(descripcion, esIngreso), esIngreso)
-    )
+    ).takeIf { it.esValido() }
 }
 
 // Expresiones que se usan por cada palabra o fila: se compilan una sola vez.

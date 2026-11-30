@@ -4,6 +4,7 @@ import com.gamora.core.Categoria
 import com.gamora.feature.exportar.Periodo
 import com.gamora.feature.exportar.csvDeMovimientos
 import com.gamora.feature.exportar.enPeriodo
+import com.gamora.feature.exportar.textoCsv
 import com.gamora.feature.transactions.GamoraMovement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -47,5 +48,15 @@ class ExportarTest {
         assertEquals(listOf("b", "a"), movimientos.enPeriodo(Periodo.TRES_MESES, hoy).map { it.description })
         assertEquals(listOf("b", "a"), movimientos.enPeriodo(Periodo.ESTE_ANIO, hoy).map { it.description })
         assertEquals(3, movimientos.enPeriodo(Periodo.TODO, hoy).size)
+    }
+
+    @Test
+    fun descripcionesQueParecenFormulaSeExportanComoTexto() {
+        assertEquals("'=HYPERLINK(\"x\")", textoCsv("=HYPERLINK(\"x\")"))
+        assertEquals("'+1", textoCsv("+1"))
+        assertEquals("'-2", textoCsv("-2"))
+        assertEquals("'@SUMA", textoCsv("@SUMA"))
+        assertEquals("Café", textoCsv("Café"))
+        assertEquals("", textoCsv(""))
     }
 }
