@@ -694,4 +694,11 @@ These terms are governed by the laws of Mexico. If you live in Mexico, you can c
     <string name="avisos_aviso_privado">You have a new alert. Unlock your phone to see it.</string>
     <string name="consentimiento_acepta_politicas_primero">First accept the updated privacy notice and terms.</string>
     <string name="cuenta_eliminada_en_otro_telefono">Your account was deleted from another device. We erased the data on this phone.</string>
+    <string name="cargando_movimientos">Loading your transactions…</string>
+    <string name="cargando_metas">Loading your goals…</string>
+    <string name="exportar_preparando">Preparing the file…</string>
+    <plurals name="transactions_mostrar_mas">
+        <item quantity="one">Show %d more</item>
+        <item quantity="other">Show %d more</item>
+    </plurals>
 </resources>

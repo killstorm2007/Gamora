@@ -1,5 +1,7 @@
 package com.gamora.feature.analytics
 
+import kotlinx.coroutines.flow.combine
+import com.gamora.feature.transactions.crearEstadoCargando
 import com.gamora.core.ui.contenidoDesplazable
 import com.gamora.core.ui.IconoDialogo
 import com.gamora.core.ui.dialogo
@@ -65,9 +67,14 @@ class AnalyticsFragment : Fragment(R.layout.fragment_analytics) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        observarMovimientos(::actualizarAnaliticas)
-        observar(GamoraGoalStore.goalsFlow, ::actualizarAnaliticas)
-        observar(PresupuestoStore.flow, ::actualizarAnaliticas)
+        // Un solo observador para todo: antes cada cambio (y la apertura) recalculaba la pantalla 3 veces.
+        observar(
+            combine(
+                GamoraTransactionStore.movementsFlow, GamoraTransactionStore.cargado,
+                GamoraGoalStore.goalsFlow, PresupuestoStore.flow
+            ) { m, c, g, p -> listOf(m, c, g, p) },
+            ::actualizarAnaliticas
+        )
 
         view.findViewById<View>(R.id.btnEditarPresupuestos).setOnClickListener {
             mostrarDialogoPresupuestos()
@@ -137,6 +144,13 @@ class AnalyticsFragment : Fragment(R.layout.fragment_analytics) {
             if (child.id != R.id.txtEmptyAnalytics) {
                 container.removeViewAt(i)
             }
+        }
+
+        if (totals.isEmpty() && !GamoraTransactionStore.cargado.value) {
+            emptyMessage.visibility = View.GONE
+            dona.visibility = View.GONE
+            container.addView(crearEstadoCargando(requireContext(), texto(R.string.cargando_movimientos)))
+            return
         }
 
         if (totals.isEmpty()) {

@@ -1,6 +1,8 @@
 
 package com.gamora.feature.transactions
 
+import com.gamora.core.textoPlural
+import com.google.android.material.button.MaterialButton
 import com.gamora.core.ui.IconoDialogo
 import com.gamora.core.ui.dialogo
 import com.gamora.core.ui.localeApp
@@ -49,6 +51,9 @@ class TransactionsFragment : Fragment(R.layout.fragment_transactions) {
     // null = todas las categorías.
     private val categories: List<Categoria?> = listOf(null) + Categoria.TODAS
 
+    // Cuántos movimientos se dibujan: con años de historial, dibujarlos todos tarda. "Mostrar más" suma otra página.
+    private var limiteVisible = PAGINA
+
     private val dateFormat =
         formatoFecha("ddMMMyyyy")
 
@@ -83,9 +88,13 @@ class TransactionsFragment : Fragment(R.layout.fragment_transactions) {
         searchView.setOnQueryTextListener(
             object : SearchView.OnQueryTextListener {
 
+                // Filtra cuando la persona deja de escribir un momento, no en cada letra.
+                private val filtrar = Runnable { filtrosCambiaron(view) }
+
                 override fun onQueryTextSubmit(query: String?): Boolean {
                     searchQuery = query.orEmpty()
-                    aplicarFiltros(view)
+                    view.removeCallbacks(filtrar)
+                    filtrosCambiaron(view)
                     searchView.clearFocus()
                     return true
                 }
@@ -93,8 +102,10 @@ class TransactionsFragment : Fragment(R.layout.fragment_transactions) {
                 override fun onQueryTextChange(
                     newText: String?
                 ): Boolean {
+                    if (newText.orEmpty() == searchQuery) return true
                     searchQuery = newText.orEmpty()
-                    aplicarFiltros(view)
+                    view.removeCallbacks(filtrar)
+                    view.postDelayed(filtrar, ESPERA_BUSQUEDA_MS)
                     return true
                 }
             }
@@ -103,19 +114,19 @@ class TransactionsFragment : Fragment(R.layout.fragment_transactions) {
         btnTodos.setOnClickListener {
             selectedType = Tipo.TODOS
             actualizarBotones(btnTodos, btnGastos, btnIngresos)
-            aplicarFiltros(view)
+            filtrosCambiaron(view)
         }
 
         btnGastos.setOnClickListener {
             selectedType = Tipo.GASTOS
             actualizarBotones(btnTodos, btnGastos, btnIngresos)
-            aplicarFiltros(view)
+            filtrosCambiaron(view)
         }
 
         btnIngresos.setOnClickListener {
             selectedType = Tipo.INGRESOS
             actualizarBotones(btnTodos, btnGastos, btnIngresos)
-            aplicarFiltros(view)
+            filtrosCambiaron(view)
         }
 
         categorySpinner.onItemSelectedListener =
@@ -127,8 +138,10 @@ class TransactionsFragment : Fragment(R.layout.fragment_transactions) {
                     position: Int,
                     id: Long
                 ) {
+                    // Al abrir, el spinner avisa la selección inicial: no hace falta dibujar otra vez.
+                    if (selectedCategory == categories[position]) return
                     selectedCategory = categories[position]
-                    aplicarFiltros(view)
+                    filtrosCambiaron(view)
                 }
 
                 override fun onNothingSelected(
@@ -137,7 +150,7 @@ class TransactionsFragment : Fragment(R.layout.fragment_transactions) {
             }
 
         actualizarBotones(btnTodos, btnGastos, btnIngresos)
-        aplicarFiltros(view)
+        // La primera lista la dibuja observarMovimientos (emite al empezar a observar).
 
         view.findViewById<View>(R.id.btnImportar).setOnClickListener { importador.iniciar() }
 
@@ -185,6 +198,11 @@ class TransactionsFragment : Fragment(R.layout.fragment_transactions) {
         }
     }
 
+    private fun filtrosCambiaron(view: View) {
+        limiteVisible = PAGINA
+        aplicarFiltros(view)
+    }
+
     private fun aplicarFiltros(view: View) {
         val contexto = requireContext()
 
@@ -214,6 +232,11 @@ class TransactionsFragment : Fragment(R.layout.fragment_transactions) {
 
         container.removeAllViews()
 
+        if (movements.isEmpty() && !GamoraTransactionStore.cargado.value) {
+            container.addView(crearEstadoCargando(requireContext(), texto(R.string.cargando_movimientos)))
+            return
+        }
+
         if (movements.isEmpty()) {
             container.addView(
                 crearEstadoVacio(
@@ -228,7 +251,7 @@ class TransactionsFragment : Fragment(R.layout.fragment_transactions) {
 
         var lastDate = ""
 
-        movements.forEach { movement ->
+        movements.take(limiteVisible).forEach { movement ->
             val currentDate = dateFormat.format(Date(movement.timestamp))
 
             if (currentDate != lastDate) {
@@ -245,6 +268,25 @@ class TransactionsFragment : Fragment(R.layout.fragment_transactions) {
                 crearFilaMovimiento(requireContext(), movement) { editarMovimiento(movement) }
             )
         }
+
+        val restantes = movements.size - limiteVisible
+        if (restantes > 0) {
+            container.addView(MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                text = textoPlural(R.plurals.transactions_mostrar_mas, minOf(restantes, PAGINA), minOf(restantes, PAGINA))
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(12) }
+                setOnClickListener {
+                    limiteVisible += PAGINA
+                    aplicarFiltros(view)
+                }
+            })
+        }
     }
 
+
+    private companion object {
+        const val PAGINA = 60
+        const val ESPERA_BUSQUEDA_MS = 250L
+    }
 }

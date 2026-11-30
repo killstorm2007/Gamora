@@ -1,5 +1,6 @@
 package com.gamora.feature.transactions
 
+import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.gamora.core.texto
 import com.gamora.core.nombre
 import com.gamora.core.ui.dp
@@ -120,6 +121,27 @@ fun crearEstadoVacio(context: Context, icono: String, mensaje: String): View {
             textSize = 14f
             gravity = Gravity.CENTER
             setPadding(0, context.dp(10), 0, 0)
+            setTextColor(ContextCompat.getColor(context, R.color.gamora_text_secondary))
+        })
+    }
+}
+
+/** Tarjeta "Cargando…" con el mismo estilo que [crearEstadoVacio], mientras llegan los datos. */
+fun crearEstadoCargando(context: Context, mensaje: String): View {
+
+    return LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        setPadding(context.dp(24), context.dp(28), context.dp(24), context.dp(28))
+        setBackgroundResource(R.drawable.bg_dashboard_card)
+
+        addView(CircularProgressIndicator(context).apply { isIndeterminate = true })
+
+        addView(TextView(context).apply {
+            text = mensaje
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setPadding(0, context.dp(12), 0, 0)
             setTextColor(ContextCompat.getColor(context, R.color.gamora_text_secondary))
         })
     }

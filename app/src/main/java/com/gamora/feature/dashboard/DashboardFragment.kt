@@ -1,6 +1,7 @@
 
 package com.gamora.feature.dashboard
 
+import com.gamora.feature.transactions.crearEstadoCargando
 import com.gamora.core.texto
 import com.gamora.core.nombre
 import com.gamora.core.Categoria
@@ -118,6 +119,11 @@ class DashboardFragment : Fragment(R.layout.fragment_dashboard) {
             .filter { categoriaSeleccionada == null || it.category == categoriaSeleccionada }
             .sortedByDescending { it.timestamp }
             .take(5)
+
+        if (visibles.isEmpty() && !GamoraTransactionStore.cargado.value) {
+            container.addView(crearEstadoCargando(requireContext(), texto(R.string.cargando_movimientos)))
+            return
+        }
 
         if (visibles.isEmpty()) {
             container.addView(

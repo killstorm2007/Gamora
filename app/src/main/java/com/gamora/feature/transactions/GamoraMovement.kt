@@ -91,6 +91,11 @@ object GamoraTransactionStore {
     val movements: List<GamoraMovement>
         get() = estado.value
 
+    private val _cargado = MutableStateFlow(false)
+
+    /** false hasta que llega la primera respuesta (del caché o del servidor): mientras, "Cargando…". */
+    val cargado: StateFlow<Boolean> = _cargado
+
     private var uidActual: String? = null
     private var registro: ListenerRegistration? = null
     private var limite = 0L
@@ -141,6 +146,7 @@ object GamoraTransactionStore {
                 if (uid != uidActual) return@addSnapshotListener
 
                 if (error != null) {
+                    _cargado.value = true
                     EstadoDatos.reportar(ORIGEN, error)
                     return@addSnapshotListener
                 }
@@ -148,6 +154,7 @@ object GamoraTransactionStore {
                 EstadoDatos.resuelto(ORIGEN)
                 recientes = snapshot?.documents.orEmpty().map(::leer)
                 publicar()
+                _cargado.value = true
             }
 
         cargarHistorial(context.applicationContext, uid, forzar)
@@ -183,6 +190,7 @@ object GamoraTransactionStore {
         recientes = emptyList()
         antiguos = emptyList()
         estado.value = emptyList()
+        _cargado.value = false
         EstadoDatos.resuelto(ORIGEN)
     }
 
@@ -250,4 +258,4 @@ fun Fragment.observar(flujo: Flow<*>, alCambiar: (View) -> Unit) {
 }
 
 fun Fragment.observarMovimientos(alCambiar: (View) -> Unit) =
-    observar(GamoraTransactionStore.movementsFlow, alCambiar)
+    observar(combine(GamoraTransactionStore.movementsFlow, GamoraTransactionStore.cargado) { m, c -> m to c }, alCambiar)

@@ -778,4 +778,12 @@ Estos términos se rigen por las leyes de México. Si vives en México, puedes a
     <string name="avisos_aviso_privado">Tienes un aviso nuevo. Desbloquea tu teléfono para verlo.</string>
     <string name="consentimiento_acepta_politicas_primero">Primero acepta el aviso de privacidad y los términos actualizados.</string>
     <string name="cuenta_eliminada_en_otro_telefono">Tu cuenta se eliminó desde otro dispositivo. Borramos los datos de este teléfono.</string>
+    <string name="cargando_movimientos">Cargando tus movimientos…</string>
+    <string name="cargando_metas">Cargando tus metas…</string>
+    <string name="exportar_preparando">Preparando el archivo…</string>
+    <plurals name="transactions_mostrar_mas">
+        <item quantity="one">Mostrar %d más</item>
+        <item quantity="many">Mostrar %d más</item>
+        <item quantity="other">Mostrar %d más</item>
+    </plurals>
 </resources>

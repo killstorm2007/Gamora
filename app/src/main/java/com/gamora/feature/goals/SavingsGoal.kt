@@ -35,6 +35,11 @@ object GamoraGoalStore {
     val goals: List<SavingsGoal>
         get() = estado.value
 
+    private val _cargado = MutableStateFlow(false)
+
+    /** false hasta la primera respuesta de Firestore: mientras, la pantalla muestra "Cargando…". */
+    val cargado: StateFlow<Boolean> = _cargado
+
     private var uidActual: String? = null
     private var registro: ListenerRegistration? = null
 
@@ -55,10 +60,12 @@ object GamoraGoalStore {
             .addSnapshotListener { snapshot, error ->
 
                 if (error != null) {
+                    _cargado.value = true
                     EstadoDatos.reportar(ORIGEN, error)
                     return@addSnapshotListener
                 }
                 EstadoDatos.resuelto(ORIGEN)
+                _cargado.value = true
 
                 estado.value = snapshot?.documents.orEmpty().map { doc ->
                     SavingsGoal(
@@ -77,6 +84,7 @@ object GamoraGoalStore {
         registro = null
         uidActual = null
         estado.value = emptyList()
+        _cargado.value = false
         EstadoDatos.resuelto(ORIGEN)
     }
 

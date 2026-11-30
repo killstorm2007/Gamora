@@ -1,5 +1,6 @@
 package com.gamora.feature.chatbot
 
+import android.os.SystemClock
 import android.util.Log
 import com.gamora.R
 import com.gamora.core.auth.AuthRepository
@@ -42,7 +43,9 @@ object RespuestaEnCurso {
         val texto: String,
         val terminada: Boolean = false,
         // La respuesta completa (para la memoria de la conversación); null si falló.
-        val respuesta: MensajeChat? = null
+        val respuesta: MensajeChat? = null,
+        // Aún no llega texto de Gemini: [texto] es el aviso ("Escribiendo…") y se muestra la animación.
+        val esperando: Boolean = false
     )
 
     private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -78,11 +81,14 @@ object RespuestaEnCurso {
         if (enCurso) return
         val uid = AuthRepository.obtenerUid() ?: return
         uidDeLaPregunta = uid
-        _estado.value = Estado(texto(R.string.chatbot_escribiendo))
+        _estado.value = Estado(texto(R.string.chatbot_escribiendo), esperando = true)
 
         trabajo = alcance.launch {
             val final = runCatching {
-                generarConRespaldo(conversacion, instrucciones) { parcial -> _estado.value = Estado(parcial) }
+                generarConRespaldo(
+                    conversacion, instrucciones,
+                    alEsperar = { aviso -> _estado.value = Estado(aviso, esperando = true) }
+                ) { parcial -> _estado.value = Estado(parcial) }
             }.fold(
                 onSuccess = { respuesta ->
                     val mensaje = MensajeChat(esUsuario = false, texto = respuesta)
@@ -141,9 +147,12 @@ object RespuestaEnCurso {
     private suspend fun generarConRespaldo(
         conversacion: List<Content>,
         instrucciones: String,
+        alEsperar: (String) -> Unit,
         alAvanzar: (String) -> Unit
     ): String {
         var ultimoError: Throwable? = null
+        // Tiempos en el log (filtro "RespuestaEnCurso"): cuánto tarda la primera parte y la respuesta completa.
+        val inicio = SystemClock.elapsedRealtime()
 
         modelos@ for (modelo in MODELOS_CHAT) {
             formas@ for (forma in Forma.entries) {
@@ -151,6 +160,9 @@ object RespuestaEnCurso {
                     val recibido = StringBuilder()
                     val alRecibir: (GenerateContentResponse) -> Unit = { parte ->
                         parte.text?.let {
+                            if (recibido.isEmpty()) {
+                                Log.i("RespuestaEnCurso", "$modelo ($forma): primera parte en ${SystemClock.elapsedRealtime() - inicio} ms")
+                            }
                             recibido.append(it)
                             alAvanzar(recibido.toString().trimStart())
                         }
@@ -165,6 +177,7 @@ object RespuestaEnCurso {
 
                             Forma.CLASICA -> alRecibir(withTimeout(ESPERA_CLASICA) { generador.generateContent(conversacion) })
                         }
+                        Log.i("RespuestaEnCurso", "$modelo ($forma): respuesta completa en ${SystemClock.elapsedRealtime() - inicio} ms")
                         return recibido.toString().trim().ifBlank { null }
                             ?: error("Gemini devolvió una respuesta vacía.")
                     } catch (error: TimeoutCancellationException) {
@@ -184,7 +197,7 @@ object RespuestaEnCurso {
                         when {
                             estaSaturado(error) -> {
                                 Log.w("RespuestaEnCurso", "$modelo saturado (intento ${intento + 1})", error)
-                                alAvanzar(texto(R.string.chatbot_escribiendo_hay_mucha_demanda))
+                                alEsperar(texto(R.string.chatbot_escribiendo_hay_mucha_demanda))
                                 delay(1500L * (intento + 1))
                             }
 

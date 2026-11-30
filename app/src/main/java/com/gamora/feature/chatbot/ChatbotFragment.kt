@@ -1,6 +1,10 @@
 
 package com.gamora.feature.chatbot
 
+import android.view.ViewGroup
+import android.graphics.drawable.GradientDrawable
+import android.animation.ValueAnimator
+import android.animation.ObjectAnimator
 import com.gamora.core.ui.IconoDialogo
 import com.gamora.core.ui.dialogo
 import com.gamora.core.ui.Moneda
@@ -179,6 +183,15 @@ class ChatbotFragment : Fragment(R.layout.fragment_chatbot) {
             RespuestaEnCurso.estado.collect { estado ->
                 if (estado == null) return@collect
 
+                // Antes de que llegue texto: burbuja "Escribiendo" con puntos animados.
+                if (!estado.terminada && estado.esperando) {
+                    mostrarIndicador(estado.texto)
+                    habilitar(false)
+                    bajar(animado = false)
+                    return@collect
+                }
+                quitarIndicador()
+
                 if (!estado.terminada) {
                     val actual = burbuja ?: agregarBurbuja(estado.texto, false).also { burbuja = it }
                     actual.text = estado.texto
@@ -274,6 +287,75 @@ class ChatbotFragment : Fragment(R.layout.fragment_chatbot) {
     private fun bajar(animado: Boolean = true) = scroll.post {
         if (animado) scroll.fullScroll(View.FOCUS_DOWN)
         else scroll.scrollTo(0, contenedor.height)
+    }
+
+    private var indicador: LinearLayout? = null
+    private var etiquetaIndicador: TextView? = null
+
+    /** Burbuja de Gamora AI con "Escribiendo" y tres puntos que laten mientras se espera la respuesta. */
+    private fun mostrarIndicador(aviso: String) {
+        val etiqueta = aviso.replace("…", "").trim()
+        // Si la pantalla se volvió a crear, la burbuja anterior ya no está en este contenedor.
+        if (indicador?.parent === contenedor) {
+            etiquetaIndicador?.text = etiqueta
+            return
+        }
+        val contexto = requireContext()
+        val colorPunto = ContextCompat.getColor(contexto, R.color.gamora_accent)
+
+        val burbuja = LinearLayout(contexto).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            background = ContextCompat.getDrawable(contexto, R.drawable.bg_chat_message)
+            contentDescription = etiqueta
+        }
+        etiquetaIndicador = TextView(contexto).apply {
+            text = etiqueta
+            textSize = 15f
+            setTextColor(ContextCompat.getColor(contexto, R.color.gamora_text_secondary))
+        }
+        burbuja.addView(etiquetaIndicador)
+
+        val animaciones = (0 until 3).map { i ->
+            val punto = View(contexto).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(colorPunto)
+                }
+                alpha = 0.3f
+            }
+            burbuja.addView(punto, LinearLayout.LayoutParams(dp(7), dp(7)).apply { marginStart = dp(if (i == 0) 10 else 5) })
+            ObjectAnimator.ofFloat(punto, View.ALPHA, 0.3f, 1f).apply {
+                duration = 450
+                startDelay = i * 150L
+                repeatMode = ValueAnimator.REVERSE
+                repeatCount = ValueAnimator.INFINITE
+            }
+        }
+        // Las animaciones viven solo mientras la burbuja está en pantalla.
+        burbuja.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = animaciones.forEach { it.start() }
+            override fun onViewDetachedFromWindow(v: View) = animaciones.forEach { it.cancel() }
+        })
+
+        contenedor.addView(
+            burbuja,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(10)
+                gravity = Gravity.START
+            }
+        )
+        indicador = burbuja
+    }
+
+    private fun quitarIndicador() {
+        indicador?.let { (it.parent as? ViewGroup)?.removeView(it) }
+        indicador = null
+        etiquetaIndicador = null
     }
 
     private fun agregarBurbuja(mensaje: String, esUsuario: Boolean): TextView {

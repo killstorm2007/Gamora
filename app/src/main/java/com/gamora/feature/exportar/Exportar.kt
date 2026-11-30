@@ -1,5 +1,14 @@
 package com.gamora.feature.exportar
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import com.google.android.material.progressindicator.CircularProgressIndicator
+import com.gamora.core.ui.dp
+import androidx.lifecycle.lifecycleScope
+import android.widget.TextView
+import android.widget.LinearLayout
+import android.view.Gravity
 import com.gamora.core.security.SalidaBreve
 import com.gamora.core.ui.IconoDialogo
 import com.gamora.core.ui.dialogo
@@ -208,7 +217,7 @@ fun Fragment.exportarDatos() {
             dialogo(contexto, IconoDialogo.EXPORTAR)
                 .setTitle(R.string.exportar_formato)
                 .setItems(arrayOf(contexto.getString(R.string.exportar_csv), contexto.getString(R.string.exportar_pdf))) { _, formato ->
-                    compartir(contexto, periodo, esPdf = formato == 1)
+                    compartir(periodo, esPdf = formato == 1)
                 }
                 .setNegativeButton(R.string.import_review_cancelar, null)
                 .show()
@@ -217,26 +226,70 @@ fun Fragment.exportarDatos() {
         .show()
 }
 
-private fun compartir(contexto: Context, periodo: Periodo, esPdf: Boolean) {
+/**
+ * Genera el archivo fuera del hilo principal (un PDF con años de movimientos tarda) y, si tarda más
+ * de un instante, muestra "Preparando el archivo…".
+ */
+private fun Fragment.compartir(periodo: Periodo, esPdf: Boolean) {
+    val contexto = requireActivity()
     val movimientos = GamoraTransactionStore.movements.enPeriodo(periodo)
-    val carpeta = File(contexto.cacheDir, "exportes").apply { mkdirs(); listFiles()?.forEach(File::delete) }
+    val moneda = Moneda.actual
     val sello = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-    val archivo = File(carpeta, "gamora-$sello." + if (esPdf) "pdf" else "csv")
 
-    try {
-        if (esPdf) {
-            archivo.writeBytes(pdfDeMovimientos(contexto, movimientos, contexto.getString(periodo.etiqueta)))
-        } else {
-            archivo.writeText(
-                csvDeMovimientos(
-                    movimientos, Moneda.actual, { it.nombre(contexto) },
-                    encabezados = contexto.resources.getStringArray(R.array.exportar_encabezados).toList(),
-                    ingreso = contexto.getString(R.string.transactions_ingreso),
-                    gasto = contexto.getString(R.string.transactions_gasto)
-                ),
-                Charsets.UTF_8
-            )
+    val progreso = dialogo(contexto)
+        .setView(LinearLayout(contexto).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(contexto.dp(24), contexto.dp(20), contexto.dp(24), contexto.dp(20))
+            addView(CircularProgressIndicator(contexto).apply { isIndeterminate = true })
+            addView(TextView(contexto).apply {
+                text = contexto.getString(R.string.exportar_preparando)
+                textSize = 15f
+                setPadding(contexto.dp(16), 0, 0, 0)
+                setTextColor(contexto.getColor(R.color.gamora_text_primary))
+            })
+        })
+        .setCancelable(false)
+        .create()
+    val mostrarProgreso = Runnable { if (!contexto.isFinishing) progreso.show() }
+    val ventana = contexto.window.decorView
+    ventana.postDelayed(mostrarProgreso, 300)
+
+    contexto.lifecycleScope.launch {
+        val archivo = try {
+            withContext(Dispatchers.Default) {
+                val carpeta = File(contexto.cacheDir, "exportes").apply { mkdirs(); listFiles()?.forEach(File::delete) }
+                File(carpeta, "gamora-$sello." + if (esPdf) "pdf" else "csv").apply {
+                    if (esPdf) {
+                        writeBytes(pdfDeMovimientos(contexto, movimientos, contexto.getString(periodo.etiqueta)))
+                    } else {
+                        writeText(
+                            csvDeMovimientos(
+                                movimientos, moneda, { it.nombre(contexto) },
+                                encabezados = contexto.resources.getStringArray(R.array.exportar_encabezados).toList(),
+                                ingreso = contexto.getString(R.string.transactions_ingreso),
+                                gasto = contexto.getString(R.string.transactions_gasto)
+                            ),
+                            Charsets.UTF_8
+                        )
+                    }
+                }
+            }
+        } catch (error: Exception) {
+            null
+        } finally {
+            ventana.removeCallbacks(mostrarProgreso)
+            if (progreso.isShowing) progreso.dismiss()
         }
+        if (archivo == null) {
+            Toast.makeText(contexto, R.string.exportar_error, Toast.LENGTH_LONG).show()
+            return@launch
+        }
+        abrirCompartir(contexto, archivo, esPdf)
+    }
+}
+
+private fun abrirCompartir(contexto: Context, archivo: File, esPdf: Boolean) {
+    try {
 
         val uri = FileProvider.getUriForFile(contexto, "${contexto.packageName}.exportes", archivo)
         val envio = Intent(Intent.ACTION_SEND).apply {

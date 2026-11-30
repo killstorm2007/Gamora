@@ -1,6 +1,8 @@
 
 package com.gamora.feature.goals
 
+import kotlinx.coroutines.flow.combine
+import com.gamora.feature.transactions.crearEstadoCargando
 import com.gamora.core.ui.IconoDialogo
 import com.gamora.core.ui.dialogo
 import com.gamora.core.ui.formatoFecha
@@ -85,7 +87,7 @@ class GoalsFragment : Fragment(R.layout.fragment_goals) {
                 showCreateGoalDialog()
             }
 
-        observar(GamoraGoalStore.goalsFlow, ::renderGoals)
+        observar(combine(GamoraGoalStore.goalsFlow, GamoraGoalStore.cargado) { m, c -> m to c }, ::renderGoals)
     }
 
     private fun showCreateGoalDialog() {
@@ -345,6 +347,12 @@ class GoalsFragment : Fragment(R.layout.fragment_goals) {
             if (child.id != R.id.txtEmptyGoals) {
                 container.removeViewAt(i)
             }
+        }
+
+        if (goals.isEmpty() && !GamoraGoalStore.cargado.value) {
+            emptyMessage.visibility = View.GONE
+            container.addView(crearEstadoCargando(requireContext(), texto(R.string.cargando_metas)))
+            return
         }
 
         emptyMessage.visibility =
