@@ -21,8 +21,8 @@ android {
         applicationId = "com.gamora"
         minSdk = 24
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.2-beta"
+        versionCode = 4
+        versionName = "1.3-beta"
     }
 
     signingConfigs {

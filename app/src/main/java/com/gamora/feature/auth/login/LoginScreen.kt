@@ -104,11 +104,14 @@ class LoginScreen : AppCompatActivity() {
 
     private fun recuperarPassword() {
 
+        // Lo que ya escribió en el inicio de sesión, para no pedirlo dos veces. Se lee aquí: dentro de
+        // apply, findViewById sería el del campo nuevo (no lo encuentra y la app se cerraba).
+        val correoEscrito = findViewById<EditText>(R.id.edtCorreo).text.toString().trim()
+
         val campoCorreo = com.google.android.material.textfield.TextInputEditText(this).apply {
             hint = texto(R.string.login_screen_correo_electronico)
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
-            // Lo que ya escribió en el inicio de sesión, para no pedirlo dos veces.
-            setText(findViewById<EditText>(R.id.edtCorreo).text.toString().trim())
+            setText(correoEscrito)
         }
 
         val ventana = dialogo(this, IconoDialogo.CANDADO)
