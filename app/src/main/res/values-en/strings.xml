@@ -678,6 +678,9 @@ These terms are governed by the laws of Mexico. If you live in Mexico, you can c
     <string name="moneda_convertir">Convert</string>
     <string name="moneda_convirtiendo">Converting your amounts…</string>
     <string name="moneda_no_se_pudo_convertir">Your amounts couldn\'t be converted. Nothing was changed.</string>
+    <string name="completar_registro_titulo">Finish signing up</string>
+    <string name="completar_registro_mensaje">Your email is verified. Since you signed up on another phone or reinstalled the app, we still need your name and for you to accept the following. You can read the documents on the sign-up screen.</string>
+    <string name="completar_registro_continuar">Continue</string>
     <string name="verificar_correo_titulo">Check your email</string>
     <string name="verificar_correo_enviado_a">We sent a link to %1$s</string>
     <string name="verificar_correo_instrucciones">Open the link in the email to confirm it\'s yours, then come back to Gamora. If you don\'t see it, check your spam folder.</string>

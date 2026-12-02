@@ -34,4 +34,7 @@
 
     <!-- Aviso: presupuesto cerca del límite -->
     <color name="gamora_warning">#9B6A17</color>
+
+    <!-- Fondo del logo (ícono de la app y círculo de las pantallas de entrada); igual en modo oscuro -->
+    <color name="gamora_logo_fondo">#072617</color>
 </resources>

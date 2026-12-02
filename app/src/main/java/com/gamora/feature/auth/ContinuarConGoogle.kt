@@ -96,6 +96,7 @@ private fun AppCompatActivity.pedirConsentimientos(cuenta: CuentaGoogle, boton: 
             crear.isEnabled = false
 
             AuthRepository.completarRegistroGoogle(
+                context = this,
                 nombre = cuenta.nombre,
                 apellidos = cuenta.apellidos,
                 consentimientos = ConsentData(true, true, analitica.isChecked, ia.isChecked),

@@ -27,8 +27,12 @@ teléfono y la persona debe poder borrar todo cuando quiera, sin que quede nada 
 ## Diseño
 
 ### Registro e inicio de sesión (`core/auth/`, `feature/auth/`)
-- Correo: `AuthRepository.registrarUsuario` crea la cuenta y, en un batch, el perfil y el
-  consentimiento; si el batch falla, borra la cuenta recién creada.
+- Correo: `AuthRepository.registrarUsuario` crea la cuenta, guarda los datos del registro en el teléfono
+  y envía el correo de verificación. Al verificarlo se crean, en un batch, el perfil y el consentimiento
+  (las reglas exigen el correo verificado).
+- A Inicio solo se entra con el correo verificado y con perfil (`puedeEntrar`). Si la cuenta está
+  verificada pero sin perfil y este teléfono no tiene los datos (se registró en otro o reinstaló),
+  `VerificarCorreoScreen` los pide (`CompletarRegistro.kt`). Nunca se borra por no tener perfil.
 - Google: Credential Manager (`GoogleAuth.kt`); la primera vez pide consentimientos y crea el perfil.
 - En consola: protección contra enumeración de correos y contraseñas de 8+ con números y caracteres
   especiales (activado).
@@ -51,7 +55,7 @@ teléfono y la persona debe poder borrar todo cuando quiera, sin que quede nada 
    (`terminate()` + `clearPersistence()`) y el historial guardado.
 
 Si se interrumpe, se termina después: al abrir la app (`terminarEliminacionPendiente`) o al volver a
-entrar (`iniciarSesion` detecta un perfil faltante; `iniciarSesionConGoogle` revisa la marca). Repetir
+entrar con correo o con Google, si este teléfono tiene anotada la eliminación (`eliminando_uid`). Repetir
 el borrado es seguro.
 
 `AuthRepository.db` es un getter (no se guarda la instancia) porque Firestore se cierra al eliminar.

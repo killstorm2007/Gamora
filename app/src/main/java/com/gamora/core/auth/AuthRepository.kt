@@ -142,17 +142,13 @@ object AuthRepository {
             password
         ).continueWithTask { inicio ->
             inicio.exception?.let { throw it }
-            // ¿Tiene perfil? Si no, la cuenta quedó a medio eliminar. Si no se puede saber, se sigue.
+            // Sin perfil (o si no se puede saber) no entra a Inicio: ver [puedeEntrar].
             db.collection("users").document(inicio.result.user!!.uid).get(Source.SERVER)
                 .continueWith { perfil -> if (perfil.isSuccessful) perfil.result.exists() else null }
         }.addOnSuccessListener { perfilExiste ->
-            val usuario = auth.currentUser!!
-            // Sin perfil no es una cuenta a medio eliminar si aún falta verificar el correo (el perfil
-            // se crea al verificarlo) o si este teléfono tiene el registro pendiente.
-            val registroEnCurso = !usuario.isEmailVerified || registroPendiente(context, usuario.uid) != null
-            terminarSiEstabaEliminandose(
-                context, usuario.uid, perfilExiste.takeUnless { registroEnCurso && it == false }, onSuccess, onError
-            )
+            val uid = auth.currentUser!!.uid
+            marcarSinPerfil(context, uid, perfilExiste != true)
+            terminarSiEstabaEliminandose(context, uid, onSuccess, onError)
         }.addOnFailureListener { error ->
             onError(
                 mensajeDeError(error, R.string.auth_repository_no_se_pudo_iniciar)
@@ -174,7 +170,8 @@ object AuthRepository {
             }
             .addOnSuccessListener { perfil ->
                 // Sin perfil es una cuenta nueva (se registra); solo se borra si este teléfono la estaba eliminando.
-                terminarSiEstabaEliminandose(context, perfil.id, null, { onSuccess(perfil.exists()) }, onError)
+                marcarSinPerfil(context, perfil.id, !perfil.exists())
+                terminarSiEstabaEliminandose(context, perfil.id, { onSuccess(perfil.exists()) }, onError)
             }
             .addOnFailureListener { error ->
                 onError(mensajeDeError(error, R.string.auth_repository_no_se_pudo_iniciar_2))
@@ -183,35 +180,65 @@ object AuthRepository {
 
     /** Primera vez con Google: crea el perfil y guarda los consentimientos, igual que el registro normal. */
     fun completarRegistroGoogle(
+        context: Context,
         nombre: String,
         apellidos: String,
         consentimientos: ConsentData,
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
-        val usuario = auth.currentUser
-        val correo = usuario?.email
-
-        if (usuario == null || correo == null) {
-            onError(texto(R.string.auth_repository_no_hay_una_sesion))
-            return
-        }
-
         // "Pérez López" → paterno "Pérez", materno "López".
         val partes = apellidos.trim().split(Regex("\\s+"), limit = 2)
-        val perfilRef = db.collection("users").document(usuario.uid)
 
-        db.batch().apply {
+        completarRegistro(
+            context,
+            nombre = nombre.trim().ifBlank { "Usuario" },
+            apellidoPaterno = partes.getOrElse(0) { "" },
+            apellidoMaterno = partes.getOrElse(1) { "" },
+            consentimientos, onSuccess, onError
+        )
+    }
+
+    /** Crea el perfil y los consentimientos de la cuenta con la sesión abierta, que aún no tiene. */
+    fun completarRegistro(
+        context: Context,
+        nombre: String,
+        apellidoPaterno: String,
+        apellidoMaterno: String,
+        consentimientos: ConsentData,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit
+    ) {
+        val uid = obtenerUid()
+        val correo = obtenerCorreo()
+        if (uid == null || correo == null) return onError(texto(R.string.auth_repository_no_hay_una_sesion))
+
+        crearPerfil(
+            context, uid,
+            RegisterData(nombre, apellidoPaterno, apellidoMaterno, correo, telefono = ""),
+            consentimientos
+        )
+            .addOnSuccessListener { onSuccess() }
+            .addOnFailureListener { error ->
+                onError(mensajeDeError(error, R.string.auth_repository_no_se_pudo_crear_2))
+            }
+    }
+
+    /** Perfil y consentimiento en un solo lote; al guardarse, el registro deja de estar pendiente. */
+    private fun crearPerfil(context: Context, uid: String, datos: RegisterData, consentimientos: ConsentData): Task<Void> {
+        val perfilRef = db.collection("users").document(uid)
+
+        return db.batch().apply {
             set(
                 perfilRef,
                 hashMapOf(
-                    "uid" to usuario.uid,
-                    "nombre" to nombre.trim().ifBlank { "Usuario" }.take(60),
-                    "apellidoPaterno" to partes.getOrElse(0) { "" }.take(60),
-                    "apellidoMaterno" to partes.getOrElse(1) { "" }.take(60),
-                    "correo" to correo,
-                    "telefono" to "",
-                    "proveedor" to "google",
+                    "uid" to uid,
+                    "nombre" to datos.nombre.trim().take(60),
+                    "apellidoPaterno" to datos.apellidoPaterno.trim().take(60),
+                    "apellidoMaterno" to datos.apellidoMaterno.trim().take(60),
+                    "correo" to datos.correo,
+                    "telefono" to datos.telefono.trim(),
+                    "proveedor" to if (esCuentaGoogle()) "google" else "password",
                     "fechaCreacion" to FieldValue.serverTimestamp()
                 )
             )
@@ -227,11 +254,7 @@ object AuthRepository {
                     "fechaRevocacion" to null
                 )
             )
-        }.commit()
-            .addOnSuccessListener { onSuccess() }
-            .addOnFailureListener { error ->
-                onError(mensajeDeError(error, R.string.auth_repository_no_se_pudo_crear_2))
-            }
+        }.commit().addOnSuccessListener { olvidarRegistro(context, uid) }
     }
 
     /** Si no acepta los términos, no se queda una cuenta de acceso sin perfil. */
@@ -282,27 +305,64 @@ object AuthRepository {
 
     /**
      * Pregunta a Firebase si ya se abrió el enlace del correo. Si sí, renueva el token (para que las
-     * reglas lo vean verificado) y crea el perfil y los consentimientos guardados al registrarse.
-     * [onResultado] recibe true si ya está verificado.
+     * reglas lo vean verificado) y, si la cuenta no tiene perfil, lo crea con los datos que este
+     * teléfono guardó al registrarse. Si no los tiene, [onResultado] recibe FALTAN_DATOS para pedirlos.
      */
-    fun comprobarVerificacion(context: Context, onResultado: (Boolean) -> Unit, onError: (String) -> Unit) {
+    fun comprobarVerificacion(context: Context, onResultado: (EstadoRegistro) -> Unit, onError: (String) -> Unit) {
         val usuario = auth.currentUser ?: return onError(texto(R.string.auth_repository_no_hay_una_sesion))
         usuario.reload()
             .continueWithTask { recarga ->
                 recarga.exception?.let { throw it }
                 val actual = auth.currentUser
-                if (actual?.isEmailVerified != true) return@continueWithTask Tasks.forResult(false)
+                if (actual?.isEmailVerified != true) return@continueWithTask Tasks.forResult(EstadoRegistro.FALTA_VERIFICAR)
                 actual.getIdToken(true).continueWithTask { token ->
                     token.exception?.let { throw it }
-                    crearPerfilPendiente(context, actual.uid).continueWith { creado ->
-                        creado.exception?.let { throw it }
-                        true
-                    }
+                    db.collection("users").document(actual.uid).get(Source.SERVER)
+                }.continueWithTask { perfil ->
+                    perfil.exception?.let { throw it }
+                    resolverPerfil(context, actual.uid, perfil.result.exists())
                 }
             }
             .addOnSuccessListener { onResultado(it) }
             .addOnFailureListener { onError(mensajeDeError(it, R.string.verificar_correo_no_se_pudo_comprobar)) }
     }
+
+    /** Con el correo ya verificado: deja la cuenta lista para entrar, o avisa que faltan sus datos. */
+    private fun resolverPerfil(context: Context, uid: String, perfilExiste: Boolean): Task<EstadoRegistro> {
+        val guardado = registroPendiente(context, uid)
+        val estado = estadoRegistro(correoVerificado = true, perfilExiste, datosGuardados = guardado != null)
+
+        if (estado == EstadoRegistro.CREAR_PERFIL) {
+            return crearPerfilPendiente(context, uid, guardado!!).continueWith { creado ->
+                creado.exception?.let { throw it }
+                EstadoRegistro.LISTO
+            }
+        }
+        if (estado == EstadoRegistro.LISTO) olvidarRegistro(context, uid) else marcarSinPerfil(context, uid, true)
+        return Tasks.forResult(estado)
+    }
+
+    /**
+     * Solo se entra a Inicio con el correo verificado y el perfil creado: sin perfil, las reglas de
+     * Firestore rechazan todo lo que se guarde. Si no, se pasa por la pantalla de verificación.
+     */
+    fun puedeEntrar(context: Context): Boolean {
+        val uid = obtenerUid() ?: return false
+        return correoVerificado() &&
+            registroPendiente(context, uid) == null &&
+            !preferenciasCuenta(context).getBoolean(claveSinPerfil(uid), false)
+    }
+
+    private fun claveSinPerfil(uid: String) = "sin_perfil_$uid"
+
+    /** Se anota en el teléfono: si la app se cierra antes de completar el registro, no entra sin perfil. */
+    private fun marcarSinPerfil(context: Context, uid: String, sinPerfil: Boolean) {
+        if (sinPerfil) preferenciasCuenta(context).edit().putBoolean(claveSinPerfil(uid), true).apply()
+        else olvidarRegistro(context, uid)
+    }
+
+    private fun olvidarRegistro(context: Context, uid: String) =
+        preferenciasCuenta(context).edit().remove(claveRegistro(uid)).remove(claveSinPerfil(uid)).apply()
 
     private fun claveRegistro(uid: String) = "registro_pendiente_$uid"
 
@@ -321,42 +381,19 @@ object AuthRepository {
     private fun registroPendiente(context: Context, uid: String): JSONObject? =
         preferenciasCuenta(context).getString(claveRegistro(uid), null)?.let { runCatching { JSONObject(it) }.getOrNull() }
 
-    /** Crea el perfil y el consentimiento del registro si siguen pendientes en este teléfono. */
-    private fun crearPerfilPendiente(context: Context, uid: String): Task<Void> {
-        val pendiente = registroPendiente(context, uid) ?: return Tasks.forResult(null)
-        val correo = auth.currentUser?.email ?: pendiente.optString("correo")
-        val perfilRef = db.collection("users").document(uid)
-
-        return db.batch().apply {
-            set(
-                perfilRef,
-                hashMapOf(
-                    "uid" to uid,
-                    "nombre" to pendiente.optString("nombre"),
-                    "apellidoPaterno" to pendiente.optString("apellidoPaterno"),
-                    "apellidoMaterno" to pendiente.optString("apellidoMaterno"),
-                    "correo" to correo,
-                    "telefono" to pendiente.optString("telefono"),
-                    "proveedor" to "password",
-                    "fechaCreacion" to FieldValue.serverTimestamp()
-                )
-            )
-            set(
-                perfilRef.collection("consentimientos").document(),
-                hashMapOf(
-                    "terminosAceptados" to true,
-                    "privacidadRevisada" to true,
-                    "analiticaAutorizada" to pendiente.optBoolean("analiticaAutorizada"),
-                    "iaAutorizada" to pendiente.optBoolean("iaAutorizada"),
-                    "versionPoliticas" to VERSION_POLITICAS,
-                    "fechaRegistro" to FieldValue.serverTimestamp(),
-                    "fechaRevocacion" to null
-                )
-            )
-        }.commit().addOnSuccessListener {
-            preferenciasCuenta(context).edit().remove(claveRegistro(uid)).apply()
-        }
-    }
+    /** Crea el perfil con los datos que se guardaron en este teléfono al registrarse. */
+    private fun crearPerfilPendiente(context: Context, uid: String, guardado: JSONObject): Task<Void> =
+        crearPerfil(
+            context, uid,
+            RegisterData(
+                nombre = guardado.optString("nombre"),
+                apellidoPaterno = guardado.optString("apellidoPaterno"),
+                apellidoMaterno = guardado.optString("apellidoMaterno"),
+                correo = obtenerCorreo() ?: guardado.optString("correo"),
+                telefono = guardado.optString("telefono")
+            ),
+            ConsentData(true, true, guardado.optBoolean("analiticaAutorizada"), guardado.optBoolean("iaAutorizada"))
+        )
 
     fun cerrarSesion() {
         aplicarAnalitica(false)
@@ -832,10 +869,12 @@ object AuthRepository {
         }
     }
 
-    /** Recién iniciada la sesión: si la cuenta estaba a medio eliminar, termina de borrarla y lo explica. */
-    private fun terminarSiEstabaEliminandose(context: Context, uid: String, perfilExiste: Boolean?, continuar: () -> Unit, onError: (String) -> Unit) {
-        val aMedias = eliminacionPendiente(context) == uid || perfilExiste == false
-        if (!aMedias) return continuar()
+    /**
+     * Recién iniciada la sesión: si este teléfono estaba eliminando la cuenta, termina de borrarla y lo
+     * explica. Que falte el perfil no basta para borrarla: puede ser un registro sin completar.
+     */
+    private fun terminarSiEstabaEliminandose(context: Context, uid: String, continuar: () -> Unit, onError: (String) -> Unit) {
+        if (eliminacionPendiente(context) != uid) return continuar()
 
         borrarTodoDeLaSesion(context, limpiarCache = true)
             .addOnSuccessListener { onError(texto(R.string.cuenta_ya_eliminada)) }

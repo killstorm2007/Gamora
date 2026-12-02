@@ -24,20 +24,16 @@
             android:paddingEnd="28dp"
             android:paddingBottom="40dp">
 
-            <TextView
+            <ImageView
                 android:layout_width="56dp"
                 android:layout_height="56dp"
                 android:background="@drawable/bg_icon_circle"
-                android:backgroundTint="@color/gamora_hero_chip"
-                android:fontFamily="sans-serif"
-                android:textStyle="bold"
-                android:gravity="center"
+                android:backgroundTint="@color/gamora_logo_fondo"
                 android:importantForAccessibility="no"
-                android:text="@string/login_screen_g"
-                android:textColor="@color/gamora_on_hero"
-                android:textSize="26sp" />
+                android:src="@drawable/logo_gamora" />
 
             <TextView
+                android:id="@+id/txtTitulo"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="24dp"
@@ -57,6 +53,7 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/panelVerificar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"

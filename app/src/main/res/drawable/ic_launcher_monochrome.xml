@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo de un solo color para los íconos con tema de Android 13+. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M67.73,33.59A27.38,26.72 0 1 0 77.25,59.39L64.83,60.13L80.26,46.67L79.61,49.05L81.49,49.66L82.97,42.97L75.83,42.07L75.58,43.46L78.29,44.04L51.45,67.43L48.58,56.68C48,54.3 46.03,54.3 44.72,56.6L35.39,71.18A22.98,22.33 0 0 1 65.01,37.03ZM38.71,73.49L46.36,61.11L49.32,71.54C49.64,73.18 51.2,73.02 52.52,71.78L60.73,64.31L71.3,63.51A22.98,22.33 0 0 1 38.71,73.49Z" />
+</vector>

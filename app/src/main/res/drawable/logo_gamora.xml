@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo de Gamora para usar dentro de un círculo oscuro (bienvenida e inicio de sesión). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="72dp"
+    android:height="72dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <path
+        android:fillType="evenOdd"
+        android:pathData="M47.07,19.54A22.08,21.55 0 1 0 54.75,40.35L44.73,40.94L57.18,30.08L56.65,32L58.17,32.5L59.36,27.11L53.61,26.38L53.41,27.5L55.59,27.97L33.94,46.83L31.63,38.16C31.16,36.24 29.57,36.24 28.52,38.1L20.99,49.85A18.54,18.01 0 0 1 44.88,22.32ZM23.67,51.72L29.84,41.74L32.22,50.14C32.49,51.47 33.75,51.34 34.8,50.34L41.42,44.32L49.95,43.67A18.54,18.01 0 0 1 23.67,51.72Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="39.44"
+                android:endY="57.07"
+                android:startX="33.08"
+                android:startY="14.66"
+                android:type="linear">
+                <item android:color="#4EBF97" android:offset="0.000" />
+                <item android:color="#47B18B" android:offset="0.182" />
+                <item android:color="#379674" android:offset="0.398" />
+                <item android:color="#2E8565" android:offset="0.530" />
+                <item android:color="#226D51" android:offset="0.679" />
+                <item android:color="#185840" android:offset="0.794" />
+                <item android:color="#124B36" android:offset="1.000" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

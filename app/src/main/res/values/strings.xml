@@ -762,6 +762,9 @@ Estos términos se rigen por las leyes de México. Si vives en México, puedes a
     <string name="moneda_convertir">Convertir</string>
     <string name="moneda_convirtiendo">Convirtiendo tus montos…</string>
     <string name="moneda_no_se_pudo_convertir">No se pudieron convertir tus montos. No se cambió nada.</string>
+    <string name="completar_registro_titulo">Completa tu registro</string>
+    <string name="completar_registro_mensaje">Tu correo ya está verificado. Como te registraste en otro teléfono o reinstalaste la app, falta tu nombre y que aceptes lo siguiente. Puedes leer los documentos en la pantalla de registro.</string>
+    <string name="completar_registro_continuar">Continuar</string>
     <string name="verificar_correo_titulo">Revisa tu correo</string>
     <string name="verificar_correo_enviado_a">Te enviamos un enlace a %1$s</string>
     <string name="verificar_correo_instrucciones">Abre el enlace del correo para confirmar que es tuyo y después vuelve a Gamora. Si no lo ves, revisa la carpeta de spam.</string>

@@ -19,18 +19,13 @@
         android:gravity="center_vertical"
         android:orientation="vertical">
 
-        <TextView
+        <ImageView
             android:layout_width="72dp"
             android:layout_height="72dp"
             android:background="@drawable/bg_icon_circle"
-            android:backgroundTint="@color/gamora_hero_chip"
-            android:fontFamily="sans-serif"
-            android:textStyle="bold"
-            android:gravity="center"
+            android:backgroundTint="@color/gamora_logo_fondo"
             android:importantForAccessibility="no"
-            android:text="@string/login_screen_g"
-            android:textColor="@color/gamora_on_hero"
-            android:textSize="34sp" />
+            android:src="@drawable/logo_gamora" />
 
         <TextView
             android:layout_width="wrap_content"
